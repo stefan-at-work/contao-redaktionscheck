@@ -20,7 +20,7 @@
         "ext-dom": "*",
         "ext-libxml": "*",
         "ext-mbstring": "*",
-        "contao/core-bundle": "~5.3.56 || ^5.7.19 || ^6.0.9",
+        "contao/core-bundle": "5.3.* || ^5.7 || ^6.0",
         "doctrine/dbal": "^3.6 || ^4.0",
         "knplabs/knp-menu": "^3.4",
         "league/commonmark": "^2.11.1",
@@ -33,6 +33,9 @@
         "symfony/routing": "^6.4 || ^7.4 || ^8.0",
         "symfony/security-bundle": "^6.4 || ^7.4 || ^8.0",
         "symfony/translation-contracts": "^3.5"
+    },
+    "conflict": {
+        "contao/core-bundle": "<5.3.56 || >=5.7.0 <5.7.19 || >=6.0.0 <6.0.9"
     },
     "require-dev": {
         "contao/manager-plugin": "^2.3",
