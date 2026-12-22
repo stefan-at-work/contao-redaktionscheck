@@ -33,7 +33,7 @@ final class ImageOfTextCheck implements CheckInterface
         foreach ($subject->items as $item) {
             foreach ($item->imageTexts as $path => $text) {
                 if ($this->isSentence($text)) {
-                    yield new Violation($item, basename($path).': '.$text);
+                    yield new Violation($item, basename($path).': '.$text, sourceFiles: [$path]);
                 }
             }
         }

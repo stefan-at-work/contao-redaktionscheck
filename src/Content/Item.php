@@ -58,7 +58,10 @@ final class Item
 
     public bool $embedWithoutTitle = false;
 
-    /** @var list<string> Other pages with the same title */
+    /** The path of the file that contains the text, if it is not stored in the record */
+    public string $contentFile = '';
+
+    /** @var array<int, string> The titles of other pages with the same title, by ID */
     public array $sameTitleAs = [];
 
     /**

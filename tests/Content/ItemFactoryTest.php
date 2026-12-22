@@ -195,6 +195,12 @@ final class ItemFactoryTest extends TestCase
         return $this->createFactory($meta, ...$readers)->fromContentElement(['id' => 1, ...$row], $parent, ['de', 'en'], true, 'main');
     }
 
+    public function testNamesTheFileOfMarkdown(): void
+    {
+        $this->assertSame('a.jpg', $this->create(['type' => 'markdown', 'markdownSource' => 'sourceFile', 'singleSRC' => 'uuid'])->contentFile);
+        $this->assertSame('', $this->create(['type' => 'markdown', 'markdownSource' => 'sourceText', 'code' => 'A'])->contentFile);
+    }
+
     private function createFactory(array $meta = [], ElementReaderInterface ...$readers): ItemFactory
     {
         $files = $this->createStub(FileRepository::class);

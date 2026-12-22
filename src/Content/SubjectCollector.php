@@ -89,7 +89,7 @@ class SubjectCollector
 
             if ($visible && $twins) {
                 $item = new Item('tl_page', $id, '', $title, true, 'page');
-                $item->sameTitleAs = array_values($twins);
+                $item->sameTitleAs = $twins;
                 $subject->items[] = $item;
             }
 
@@ -263,7 +263,7 @@ class SubjectCollector
 
         foreach ($this->pages as $id => $page) {
             if ('regular' === $page['type'] && $page['visible']) {
-                $titles[$this->titleKey($page)][$id] = \sprintf('%s (ID %d)', Text::plain($page['title']), $id);
+                $titles[$this->titleKey($page)][$id] = Text::plain($page['title']);
             }
         }
 

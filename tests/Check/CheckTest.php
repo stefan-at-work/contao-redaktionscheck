@@ -165,7 +165,7 @@ final class CheckTest extends TestCase
         yield [new Check\MissingAutocompleteCheck(), 'missingAutocomplete', ['A → name'], 'A → name'];
         yield [new Check\LowContrastCheck(), 'lowContrast', ['A'], 'A'];
         yield [new Check\SmallTextCheck(), 'smallText', ['A'], 'A'];
-        yield [new Check\DuplicatePageTitleCheck(), 'sameTitleAs', ['A', 'B'], 'A, B'];
+        yield [new Check\DuplicatePageTitleCheck(), 'sameTitleAs', [5 => 'A', 7 => 'B (ID 5), C'], 'A (ID 5), B (ID 5), C (ID 7)'];
         yield [new Check\MissingCaptionsCheck(), 'videoWithoutCaptions', true, 'Label'];
         yield [new Check\AutoplayWithSoundCheck(), 'autoplayWithSound', true, 'Label'];
         yield [new Check\AutoRotatingSliderCheck(), 'autoRotatingSlider', true, 'Label'];
@@ -195,6 +195,32 @@ final class CheckTest extends TestCase
         yield 'no title and language' => [new PdfInfo('a.pdf', true, true), [Check\MissingPdfTitleCheck::class, Check\MissingPdfLanguageCheck::class]];
         yield 'file name' => [new PdfInfo('a.pdf', true, true, 'Preise.docx', 'de'), [Check\MissingPdfTitleCheck::class], 'a.pdf („Preise.docx“)'];
         yield 'program' => [new PdfInfo('a.pdf', true, true, 'Microsoft Word - Preise', 'de'), [Check\MissingPdfTitleCheck::class], 'a.pdf („Microsoft Word - Preise“)'];
+    }
+
+    public function testNamesTheFilesThatAreDescribed(): void
+    {
+        $item = new Item('tl_content', 1);
+        $item->pdfs = ['a.pdf' => new PdfInfo('a.pdf', false)];
+        $item->imageTexts = ['a.jpg' => 'Tag der offenen Tür'];
+        $item->sameTitleAs = [5 => 'A'];
+
+        $sources = fn (CheckInterface $check, Item $item): array => [...$check->check($this->subject($item))][0]->sourceFiles;
+
+        $this->assertSame(['a.pdf'], $sources(new Check\UnreadablePdfCheck(), $item));
+        $this->assertSame(['a.jpg'], $sources(new Check\ImageOfTextCheck(), $item));
+        $this->assertSame([5 => 'A'], [...(new Check\DuplicatePageTitleCheck())->check($this->subject($item))][0]->relatedPages);
+
+        // The alternative text belongs to the file or to the element
+        $item->images = [Image::fromFile('b.jpg', '', 'IMG_1')];
+        $this->assertSame(['b.jpg'], $sources(new Check\PoorAltTextCheck(), $item));
+        $item->images = [Image::fromFile('b.jpg', 'IMG_1', '')];
+        $this->assertSame([], $sources(new Check\PoorAltTextCheck(), $item));
+
+        // The element can only solve the problem if it has a field for the text
+        $item->images = [Image::fromFile('b.jpg', '', '')];
+        $this->assertSame([], $sources(new Check\MissingAltTextCheck(), $item));
+        $item->images = [Image::fromFile('b.jpg', '', '', fileOnly: true)];
+        $this->assertSame(['b.jpg'], $sources(new Check\MissingAltTextCheck(), $item));
     }
 
     public function testLinksTheFileIfItContainsTheAlternativeText(): void

@@ -25,23 +25,53 @@ final class FindingAccessTest extends TestCase
         $this->assertSame($expected ? $findings : [], (new FindingAccess($checker))->filter($findings));
     }
 
+    /**
+     * @param array<int, string> $pages
+     */
     #[DataProvider('duplicateTitles')]
-    public function testHidesOtherPagesOutsideOfThePageMounts(string $excerpt, string $expected, int $hidden): void
+    public function testHidesOtherPagesOutsideOfThePageMounts(array $pages, string $expected, int $hidden): void
     {
-        $checker = $this->createStub(AuthorizationCheckerInterface::class);
-        $checker->method('isGranted')->willReturnCallback(static fn (string $attribute, mixed $subject): bool => 'contao_user.pagemounts' !== $attribute || \in_array($subject, [5, 6], true));
-
-        $finding = (new FindingAccess($checker))->filter([['checkId' => 'duplicate_page_title', 'area' => 'article', 'itemTable' => 'tl_page', 'parentId' => 5, 'excerpt' => $excerpt]])[0];
+        $finding = $this->filterWithMounts(['relatedPages' => json_encode($pages)])[0];
 
         $this->assertSame([$expected, $hidden], [$finding['excerpt'], $finding['hiddenPages']]);
     }
 
     public static function duplicateTitles(): iterable
     {
-        yield 'visible' => ['Kontakt (ID 6)', 'Kontakt (ID 6)', 0];
-        yield 'hidden' => ['Kontakt (ID 7)', '', 1];
-        yield 'both' => ['A, B (ID 7), Kontakt (ID 6), C (ID 8)', 'Kontakt (ID 6)', 2];
-        yield 'cut off' => ['Kontakt (ID 6), Geheim (I', 'Kontakt (ID 6)', 0];
+        yield 'visible' => [[6 => 'Kontakt'], 'Kontakt (ID 6)', 0];
+        yield 'hidden' => [[7 => 'Kontakt'], '', 1];
+        yield 'both' => [[7 => 'A, B', 6 => 'Kontakt', 8 => 'C'], 'Kontakt (ID 6)', 2];
+        yield 'title that looks like an ID' => [[7 => 'Geheim (ID 6), Intern'], '', 1];
+        yield 'visible title that looks like an ID' => [[6 => 'Geheim (ID 7), Intern'], 'Geheim (ID 7), Intern (ID 6)', 0];
+    }
+
+    /**
+     * @param list<string> $files
+     */
+    #[DataProvider('sourceFiles')]
+    public function testHidesFindingsAboutFilesOutsideOfTheFileMounts(array $files, bool $expected): void
+    {
+        $this->assertCount((int) $expected, $this->filterWithMounts(['sourceFiles' => json_encode($files)]));
+    }
+
+    public static function sourceFiles(): iterable
+    {
+        yield 'none' => [[], true];
+        yield 'visible' => [['files/a.pdf'], true];
+        yield 'hidden' => [['files/geheim.pdf'], false];
+        yield 'one of them is hidden' => [['files/a.pdf', 'files/geheim.pdf'], false];
+    }
+
+    private function filterWithMounts(array $finding): array
+    {
+        $checker = $this->createStub(AuthorizationCheckerInterface::class);
+        $checker->method('isGranted')->willReturnCallback(static fn (string $attribute, mixed $subject): bool => match ($attribute) {
+            'contao_user.pagemounts' => \in_array($subject, [5, 6], true),
+            'contao_user.filemounts' => 'files/a.pdf' === $subject,
+            default => true,
+        });
+
+        return (new FindingAccess($checker))->filter([['area' => 'article', 'itemTable' => 'tl_page', 'parentId' => 5, 'excerpt' => '', ...$finding]]);
     }
 
     public static function permissions(): iterable

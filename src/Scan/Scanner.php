@@ -13,6 +13,8 @@ use StefanAtWork\RedaktionscheckBundle\ImageText\ImageTextCollector;
 
 class Scanner
 {
+    private const MAX_RELATED_PAGES = 50;
+
     public function __construct(
         private readonly SubjectCollector $collector,
         private readonly CheckRegistry $checks,
@@ -68,8 +70,11 @@ class Scanner
             'itemId' => $item->id,
             'itemType' => $item->type,
             'itemLabel' => mb_substr($item->label, 0, 255),
-            'excerpt' => mb_substr($violation->excerpt, 0, 1000),
+            // The titles of other pages are only shown after checking the permissions, see FindingAccess
+            'excerpt' => $violation->relatedPages ? '' : mb_substr($violation->excerpt, 0, 1000),
             'file' => $violation->file,
+            'sourceFiles' => json_encode(array_values(array_unique(array_filter([$item->contentFile, ...$violation->sourceFiles]))), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
+            'relatedPages' => json_encode(\array_slice($violation->relatedPages, 0, self::MAX_RELATED_PAGES, true), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
             'published' => (int) $item->published,
             'fingerprint' => sha1(implode('|', [$check->getId(), $item->table, $item->id, $violation->excerpt])),
         ];

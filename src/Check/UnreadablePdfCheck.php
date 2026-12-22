@@ -33,7 +33,7 @@ final class UnreadablePdfCheck implements CheckInterface
         foreach ($subject->items as $item) {
             foreach ($item->pdfs as $pdf) {
                 if (!$pdf->readable) {
-                    yield new Violation($item, $pdf->path);
+                    yield new Violation($item, $pdf->path, sourceFiles: [$pdf->path]);
                 }
             }
         }

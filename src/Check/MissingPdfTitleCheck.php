@@ -36,7 +36,7 @@ final class MissingPdfTitleCheck implements CheckInterface
         foreach ($subject->items as $item) {
             foreach ($item->pdfs as $pdf) {
                 if ($pdf->tagged && null !== $pdf->title && !$this->isUseful($pdf->title)) {
-                    yield new Violation($item, $pdf->path.('' === $pdf->title ? '' : ' („'.$pdf->title.'“)'));
+                    yield new Violation($item, $pdf->path.('' === $pdf->title ? '' : ' („'.$pdf->title.'“)'), sourceFiles: [$pdf->path]);
                 }
             }
         }

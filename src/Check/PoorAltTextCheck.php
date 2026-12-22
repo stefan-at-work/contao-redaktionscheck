@@ -37,7 +37,7 @@ final class PoorAltTextCheck implements CheckInterface
         foreach ($subject->items as $item) {
             foreach ($item->images as $image) {
                 if ('' !== $image->alt && $this->isPoor($image->alt)) {
-                    yield new Violation($item, $image->alt, $image->altInFile ? $image->source : '');
+                    yield new Violation($item, $image->alt, $image->altInFile ? $image->source : '', $image->altInFile ? [$image->source] : []);
                 }
             }
         }

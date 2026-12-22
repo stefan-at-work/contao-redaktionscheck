@@ -58,7 +58,7 @@ Eingestellt wird das in der Benutzergruppe oder beim Benutzer. Zuerst dort unter
 | Formularen | Backend-Modul „Formulare“ und das Formular in „Erlaubte Formulare“ |
 | Gestaltung der fertigen Seiten | Backend-Modul „Themes“ |
 
-Die Zugriffsrechte einer Seite stehen in der Seitenstruktur unter „Zugriffsrechte zuweisen“ und gelten auch für ihre Unterseiten. Die Schaltfläche „Datei bearbeiten“ erscheint nur, wenn der Ordner in den „Filemounts“ liegt und das Bearbeiten von Dateien erlaubt ist.
+Die Zugriffsrechte einer Seite stehen in der Seitenstruktur unter „Zugriffsrechte zuweisen“ und gelten auch für ihre Unterseiten. Funde, die etwas über den Inhalt einer Datei verraten, etwa bei PDFs oder bei Text in Bildern, erscheinen nur, wenn die Datei in den „Filemounts“ liegt. Bei doppelten Seitentiteln werden nur Seiten genannt, die in den „Pagemounts“ liegen. Die Schaltfläche „Datei bearbeiten“ erscheint nur, wenn der Ordner in den „Filemounts“ liegt und das Bearbeiten von Dateien erlaubt ist.
 
 „Jetzt prüfen“ durchsucht immer die ganze Website, auch wenn ein Redakteur es auslöst. Angezeigt werden ihm trotzdem nur die eigenen Funde.
 

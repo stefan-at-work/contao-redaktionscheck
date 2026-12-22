@@ -36,7 +36,7 @@ final class MissingPdfLanguageCheck implements CheckInterface
         foreach ($subject->items as $item) {
             foreach ($item->pdfs as $pdf) {
                 if ($pdf->tagged && '' === $pdf->language) {
-                    yield new Violation($item, $pdf->path);
+                    yield new Violation($item, $pdf->path, sourceFiles: [$pdf->path]);
                 }
             }
         }

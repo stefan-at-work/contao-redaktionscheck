@@ -33,6 +33,9 @@ $GLOBALS['TL_DCA']['tl_redaktionscheck_finding'] = [
         'itemLabel' => ['sql' => ['type' => 'string', 'length' => 255, 'default' => '']],
         'excerpt' => ['sql' => ['type' => 'text', 'notnull' => false]],
         'file' => ['sql' => ['type' => 'text', 'notnull' => false]],
+        // JSON, used to check the permissions
+        'sourceFiles' => ['sql' => ['type' => 'text', 'notnull' => false]],
+        'relatedPages' => ['sql' => ['type' => 'text', 'notnull' => false]],
         'published' => ['sql' => ['type' => 'boolean', 'default' => false]],
         'fingerprint' => ['sql' => ['type' => 'string', 'length' => 40, 'fixed' => true, 'default' => '', 'platformOptions' => ['collation' => 'ascii_bin']]],
     ],

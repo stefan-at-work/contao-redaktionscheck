@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace StefanAtWork\RedaktionscheckBundle\Scan;
 
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use StefanAtWork\RedaktionscheckBundle\Check\DuplicatePageTitleCheck;
 use StefanAtWork\RedaktionscheckBundle\Content\Area;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
@@ -25,14 +26,26 @@ class FindingAccess
     public function filter(array $findings): array
     {
         $granted = [];
+        $files = [];
 
-        $visible = array_values(array_filter($findings, function (array $finding) use (&$granted): bool {
+        $visible = array_filter($findings, function (array $finding) use (&$granted, &$files): bool {
             $table = 'tl_page' === $finding['itemTable'] ? 'tl_page' : '';
 
-            return $granted[$finding['area'].$table][$finding['parentId']] ??= $this->isGranted(Area::from($finding['area']), $table, (int) $finding['parentId']);
-        }));
+            if (!$granted[$finding['area'].$table][$finding['parentId']] ??= $this->isGranted(Area::from($finding['area']), $table, (int) $finding['parentId'])) {
+                return false;
+            }
 
-        return array_map(fn (array $finding): array => 'duplicate_page_title' === ($finding['checkId'] ?? '') ? $this->hidePages($finding) : $finding, $visible);
+            // A finding must not reveal anything about files the user cannot see
+            foreach ($this->decode($finding['sourceFiles'] ?? null) as $path) {
+                if (!$files[$path] ??= $this->authorizationChecker->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $path)) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+
+        return array_values(array_map($this->describePages(...), $visible));
     }
 
     /**
@@ -42,17 +55,27 @@ class FindingAccess
      *
      * @return array<string, mixed>
      */
-    private function hidePages(array $finding): array
+    private function describePages(array $finding): array
     {
-        preg_match_all('/(.*?\(ID (\d+)\))(?:, |$)/s', (string) $finding['excerpt'], $matches, PREG_SET_ORDER);
+        if (!$pages = $this->decode($finding['relatedPages'] ?? null)) {
+            return $finding;
+        }
 
-        $visible = array_filter($matches, fn (array $match): bool => $this->authorizationChecker->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_PAGE, (int) $match[2]));
+        $visible = array_filter($pages, fn (int $id): bool => $this->authorizationChecker->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_PAGE, $id), ARRAY_FILTER_USE_KEY);
 
         return [
             ...$finding,
-            'excerpt' => implode(', ', array_column($visible, 1)),
-            'hiddenPages' => \count($matches) - \count($visible),
+            'excerpt' => DuplicatePageTitleCheck::describe($visible),
+            'hiddenPages' => \count($pages) - \count($visible),
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function decode(string|null $json): array
+    {
+        return null === $json ? [] : json_decode($json, true, flags: JSON_THROW_ON_ERROR);
     }
 
     /**

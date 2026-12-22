@@ -36,7 +36,7 @@ final class MissingAltTextCheck implements CheckInterface
         foreach ($subject->items as $item) {
             foreach ($item->images as $image) {
                 if ('' === $image->alt && !$image->linked && !$image->decorative && $image->certain) {
-                    yield new Violation($item, $image->source, $image->altInFile ? $image->source : '');
+                    yield new Violation($item, $image->source, $image->altInFile ? $image->source : '', $image->fileOnly ? [$image->source] : []);
                 }
             }
         }

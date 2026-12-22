@@ -196,9 +196,12 @@ class ItemFactory
 
     private function addMarkdown(Item $item, array $row): void
     {
-        $source = 'sourceFile' === ($row['markdownSource'] ?? null)
-            ? $this->files->read($row['singleSRC'] ?? null)
-            : (string) ($row['code'] ?? '');
+        $source = (string) ($row['code'] ?? '');
+
+        if ('sourceFile' === ($row['markdownSource'] ?? null)) {
+            $source = $this->files->read($row['singleSRC'] ?? null);
+            $item->contentFile = $this->files->find($row['singleSRC'] ?? null)['path'] ?? '';
+        }
 
         $item->addHtml($this->htmlParser->parse($this->markdown->convert($source)->getContent()));
     }
@@ -249,7 +252,7 @@ class ItemFactory
                 continue;
             }
 
-            $item->images[] = Image::fromFile($file['path'], '', (string) ($meta['alt'] ?? ''), ($row['fullsize'] ?? false) || '' !== (string) ($meta['link'] ?? ''));
+            $item->images[] = Image::fromFile($file['path'], '', (string) ($meta['alt'] ?? ''), ($row['fullsize'] ?? false) || '' !== (string) ($meta['link'] ?? ''), fileOnly: true);
         }
     }
 

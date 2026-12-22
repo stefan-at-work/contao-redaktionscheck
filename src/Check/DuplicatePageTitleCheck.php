@@ -32,8 +32,16 @@ final class DuplicatePageTitleCheck implements CheckInterface
     {
         foreach ($subject->items as $item) {
             if ($item->sameTitleAs) {
-                yield new Violation($item, implode(', ', $item->sameTitleAs));
+                yield new Violation($item, self::describe($item->sameTitleAs), relatedPages: $item->sameTitleAs);
             }
         }
+    }
+
+    /**
+     * @param array<int, string> $pages Titles by ID
+     */
+    public static function describe(array $pages): string
+    {
+        return implode(', ', array_map(static fn (string $title, int $id): string => \sprintf('%s (ID %d)', $title, $id), $pages, array_keys($pages)));
     }
 }

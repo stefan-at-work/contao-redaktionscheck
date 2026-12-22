@@ -72,12 +72,16 @@ final class ElementContent
      */
     public function addImages(mixed $files, string $alt = ''): void
     {
-        foreach ($this->files->findImages($files) as $file) {
+        $images = $this->files->findImages($files);
+
+        foreach ($images as $file) {
             $this->item->images[] = Image::fromFile(
                 $file['path'],
                 $alt,
                 (string) (FileRepository::metadata($file['meta'], $this->locales)['alt'] ?? ''),
                 certain: false,
+                // An alternative text of the element cannot describe different images
+                fileOnly: \count($images) > 1,
             );
         }
     }

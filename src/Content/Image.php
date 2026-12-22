@@ -14,6 +14,7 @@ final readonly class Image
      *                         known if the template of a custom element decides.
      * @param bool $altInFile  The alternative text comes from the metadata of the file, or it
      *                         could be added there. The source is the path of the file.
+     * @param bool $fileOnly   The element has no field for the alternative text of this image
      */
     public function __construct(
         public string $source,
@@ -22,6 +23,7 @@ final readonly class Image
         public bool $decorative = false,
         public bool $certain = true,
         public bool $altInFile = false,
+        public bool $fileOnly = false,
     ) {
     }
 
@@ -31,7 +33,7 @@ final readonly class Image
      * @param string $alt     The value of the element as entered by the editor
      * @param string $fileAlt The value from the metadata of the file, used if the element has none
      */
-    public static function fromFile(string $path, string $alt, string $fileAlt, bool $linked = false, bool $certain = true): self
+    public static function fromFile(string $path, string $alt, string $fileAlt, bool $linked = false, bool $certain = true, bool $fileOnly = false): self
     {
         $altInFile = '' === $alt;
         $alt = $alt ?: $fileAlt;
@@ -39,6 +41,6 @@ final readonly class Image
         // Contao uses the insert tag {{empty}} for alternative texts that are empty on purpose
         $empty = str_starts_with($alt, '{{empty');
 
-        return new self($path, $empty ? '' : Text::plain($alt), $linked, $empty && !$linked, $certain, $altInFile);
+        return new self($path, $empty ? '' : Text::plain($alt), $linked, $empty && !$linked, $certain, $altInFile, $fileOnly && $altInFile);
     }
 }
