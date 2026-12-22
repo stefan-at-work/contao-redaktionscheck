@@ -344,6 +344,7 @@ class ItemFactory
             && \in_array($type.'_autoplay', $options, true)
             && !\in_array($type.'_mute', $options, true);
 
-        $item->embedWithoutTitle = '' === Text::plain($row['playerTitle'] ?? null);
+        // Contao 5.3 has no field for the title
+        $item->embedWithoutTitle = '' === Text::plain($row['playerTitle'] ?? null) && $this->palettes->hasField($type, 'playerTitle');
     }
 }

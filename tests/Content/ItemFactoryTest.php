@@ -89,6 +89,13 @@ final class ItemFactoryTest extends TestCase
         yield 'player muted' => [['type' => 'player', 'playerOptions' => ['player_autoplay', 'player_muted']], false];
     }
 
+    public function testDetectsEmbedsWithoutTitle(): void
+    {
+        $this->assertTrue($this->create(['type' => 'youtube'])->embedWithoutTitle);
+        $this->assertFalse($this->create(['type' => 'youtube', 'playerTitle' => 'Rundgang'])->embedWithoutTitle);
+        $this->assertFalse($this->create(['type' => 'vimeo'])->embedWithoutTitle, 'The type has no field for the title');
+    }
+
     public function testUsesTheAddressIfALinkHasNoText(): void
     {
         $this->assertSame('https://example.org', $this->create(['type' => 'hyperlink', 'url' => 'https://example.org'])->links[0]->name);
@@ -219,6 +226,7 @@ final class ItemFactoryTest extends TestCase
             'text' => 'text' === $type,
             'label' => 'hidden' !== $type,
             'placeholder', 'autocomplete' => \in_array($type, ['text', 'textarea'], true),
+            'playerTitle' => 'youtube' === $type,
             default => false,
         });
 

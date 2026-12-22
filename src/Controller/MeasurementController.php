@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace StefanAtWork\RedaktionscheckBundle\Controller;
 
-use Contao\CoreBundle\Controller\Backend\AbstractBackendController;
+use Contao\CoreBundle\Controller\AbstractController;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use StefanAtWork\RedaktionscheckBundle\Design\Measurement;
 use StefanAtWork\RedaktionscheckBundle\Design\MeasurementRepository;
@@ -20,7 +20,7 @@ use Symfony\Component\Routing\Attribute\Route;
  * The measurement itself runs in the browser, see public/measure.js.
  */
 #[Route('/%contao.backend.route_prefix%/redaktionscheck/measurement', name: 'redaktionscheck_measurement', defaults: ['_scope' => 'backend', '_token_check' => true])]
-final class MeasurementController extends AbstractBackendController
+final class MeasurementController extends AbstractController
 {
     public function __construct(
         private readonly PageList $pages,

@@ -38,9 +38,9 @@ class SubjectCollector
         private readonly Connection $connection,
         private readonly ItemFactory $itemFactory,
         private readonly FileRepository $files,
-        private readonly VirtualFieldsHandler $virtualFields,
         private readonly ElementReaders $elementReaders,
         private readonly PdfInspector $pdfs,
+        private readonly VirtualFieldsHandler|null $virtualFields = null,
     ) {
     }
 
@@ -245,8 +245,8 @@ class SubjectCollector
         $columns = array_map($this->connection->quoteIdentifier(...), array_values(array_intersect($columns, [...self::CONTENT_FIELDS, ...$this->elementReaders->getColumns()])));
 
         foreach ($this->connection->iterateAssociative('SELECT '.implode(', ', $columns)." FROM tl_content WHERE ptable IN ('', 'tl_article', 'tl_news', 'tl_calendar_events', 'tl_content') ORDER BY sorting, id") as $row) {
-            // Contao 6 stores the player settings as JSON
-            $row = $this->virtualFields->expandFields($row, 'tl_content');
+            // Contao 6 stores the player settings as JSON, Contao 5.3 has no virtual fields
+            $row = $this->virtualFields?->expandFields($row, 'tl_content') ?? $row;
 
             $this->elements[$row['ptable'] ?: 'tl_article'][(int) $row['pid']][] = $row;
         }

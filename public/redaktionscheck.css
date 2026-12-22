@@ -11,6 +11,7 @@
     --rc-accent: #d96a00;
     --rc-number: #f47c00;
     --rc-panel: #fafafc;
+    --rc-red: #c7241f;
 
     padding: 18px;
 }
@@ -27,6 +28,7 @@ html[data-color-scheme="dark"] .redaktionscheck {
     --rc-count: #505157;
     --rc-accent: #f47c00;
     --rc-panel: #1f2024;
+    --rc-red: #f15050;
 }
 
 .redaktionscheck h2 {
@@ -129,7 +131,7 @@ html[data-color-scheme="dark"] .redaktionscheck {
 }
 
 .rc-tile--error dd {
-    color: var(--red, #c33);
+    color: var(--rc-red);
 }
 
 .rc-top {
@@ -419,7 +421,7 @@ html[data-color-scheme="dark"] .redaktionscheck {
 }
 
 .rc-badge--error {
-    color: var(--red, #c33);
+    color: var(--rc-red);
 }
 
 .rc-actions .tl_submit {

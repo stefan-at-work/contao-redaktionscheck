@@ -15,7 +15,15 @@ Der Redaktionscheck ist kostenlos und Open Source.
 
 ## Installation
 
-Voraussetzung ist Contao 5.7 ab Version 5.7.19 (PHP 8.3) oder Contao 6 ab Version 6.0.9 (PHP 8.4). Ältere Versionen haben bekannte Sicherheitslücken.
+Der Redaktionscheck läuft mit diesen Versionen. Ältere Stände haben bekannte Sicherheitslücken.
+
+| Contao | ab Version | PHP |
+| --- | --- | --- |
+| 5.3 LTS | 5.3.56 | ab 8.2 |
+| 5.7 LTS | 5.7.19 | ab 8.3 |
+| 6 | 6.0.9 | ab 8.4 |
+
+Unter Contao 5.3 entfallen zwei Prüfungen, weil es die Felder dafür dort noch nicht gibt: Titel eingebetteter Videos und Autocomplete-Angaben in Formularen.
 
 **Contao Manager:** Nach `stefan-at-work/contao-redaktionscheck` suchen, installieren und danach die Datenbank aktualisieren.
 

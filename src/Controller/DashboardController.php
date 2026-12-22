@@ -6,7 +6,6 @@ namespace StefanAtWork\RedaktionscheckBundle\Controller;
 
 use Contao\Config;
 use Contao\Controller;
-use Contao\CoreBundle\Controller\Backend\AbstractBackendController;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use StefanAtWork\RedaktionscheckBundle\Check\CheckRegistry;
 use StefanAtWork\RedaktionscheckBundle\Check\Severity;
@@ -27,7 +26,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 #[Route('/%contao.backend.route_prefix%/redaktionscheck', defaults: ['_scope' => 'backend', '_token_check' => true])]
-final class DashboardController extends AbstractBackendController
+final class DashboardController extends AbstractDashboardController
 {
     public const ROUTE = 'redaktionscheck_dashboard';
 

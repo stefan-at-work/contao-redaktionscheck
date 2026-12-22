@@ -27,7 +27,7 @@ check.ambiguous_link_text.help: 'Extend the link texts so that the targets can b
 check.poor_alt_text.title: 'Unhelpful alternative text'
 check.poor_alt_text.help: 'Briefly describe what the image shows. File names, “image of” and very long texts do not help.'
 check.missing_captions.title: 'Video without captions'
-check.missing_captions.help: 'Add a caption file (.vtt). Confirm if the video has no sound or burnt-in captions.'
+check.missing_captions.help: 'Add a caption file (.vtt). If the player has no field for it, use a video with burnt-in captions. Confirm if the video has no sound or burnt-in captions.'
 check.autoplay_with_sound.title: 'Autoplay with sound'
 check.autoplay_with_sound.help: 'Disable autoplay or mute the video.'
 check.auto_rotating_slider.title: 'Slider rotates automatically'

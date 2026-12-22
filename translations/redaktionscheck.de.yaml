@@ -27,7 +27,7 @@ check.ambiguous_link_text.help: 'Linktexte so ergänzen, dass sich die Ziele unt
 check.poor_alt_text.title: 'Wenig hilfreicher Alternativtext'
 check.poor_alt_text.help: 'Kurz beschreiben, was das Bild zeigt. Dateinamen, „Bild von“ und sehr lange Texte helfen nicht.'
 check.missing_captions.title: 'Video ohne Untertitel'
-check.missing_captions.help: 'Eine Untertiteldatei (.vtt) hinzufügen. Bestätigen, wenn das Video keinen Ton oder feste Untertitel hat.'
+check.missing_captions.help: 'Eine Untertiteldatei (.vtt) hinzufügen. Hat der Player dafür kein Feld, ein Video mit festen Untertiteln verwenden. Bestätigen, wenn das Video keinen Ton oder feste Untertitel hat.'
 check.autoplay_with_sound.title: 'Autoplay mit Ton'
 check.autoplay_with_sound.help: 'Autoplay abschalten oder das Video stummschalten.'
 check.auto_rotating_slider.title: 'Slider wechselt automatisch'
