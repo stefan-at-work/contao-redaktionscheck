@@ -2,6 +2,7 @@
 {% set result = measurement.result|default %}
 <section
     id="rc-design"
+    class="rc-panel"
     aria-labelledby="rc-design-title"
     data-rc-design
     data-url="{{ path('redaktionscheck_measurement_pages') }}"
@@ -14,7 +15,7 @@
     data-text-error="{{ 'design.error'|trans }}"
     data-text-none="{{ 'design.none_measured'|trans }}"
 >
-    <h2 id="rc-design-title">{{ 'design.title'|trans }}</h2>
+    <h2 id="rc-design-title"><span class="rc-number">1</span> {{ 'design.title'|trans }}</h2>
     <div class="rc-intro">
         <div>
             <p class="rc-muted">{{ 'design.intro'|trans }}</p>
@@ -36,9 +37,11 @@
         {% if result.findings %}
             <details class="rc-design-findings">
                 <summary>
-                    {{ 'design.details'|trans }}:
-                    {{ 'design.contrast'|trans }} ({{ result.count('contrast') }}),
-                    {{ 'design.size'|trans }} ({{ result.count('size') }})
+                    <strong class="rc-toggle rc-toggle--closed">{{ 'design.show'|trans }}</strong>
+                    <strong class="rc-toggle rc-toggle--open">{{ 'design.hide'|trans }}</strong>
+                    {% for type in ['contrast', 'size'] %}
+                        <span class="rc-kind">{{ ('design.' ~ type)|trans }} <span class="rc-count">{{ result.count(type) }}</span></span>
+                    {% endfor %}
                 </summary>
                 <table class="rc-table rc-table--design">
                     <thead>

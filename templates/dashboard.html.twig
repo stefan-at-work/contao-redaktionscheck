@@ -15,7 +15,8 @@
             <h1 id="main_headline">{{ headline }}</h1>
         </div>
 
-        <div class="content redaktionscheck">
+        {# The dashboard remembers the filter, so hovering over a link must not load it #}
+        <div class="content redaktionscheck" data-turbo-prefetch="false">
             {% for message in app.flashes('redaktionscheck') %}
                 <p class="tl_confirm" role="status">{{ message }}</p>
             {% endfor %}
@@ -72,8 +73,8 @@
                     {{ include('@Redaktionscheck/_design.html.twig', {measurement, min_font_size, date_format}, with_context = false) }}
                 {% endif %}
 
-                <section aria-labelledby="rc-list">
-                    <h2 id="rc-list">{{ 'list.title'|trans }}</h2>
+                <section class="rc-panel" aria-labelledby="rc-list">
+                    <h2 id="rc-list">{% if show_design %}<span class="rc-number">2</span> {% endif %}{{ 'list.title'|trans }}</h2>
 
                     <form method="get" action="{{ path('redaktionscheck_dashboard') }}" class="rc-filter" aria-label="{{ 'filter.title'|trans }}">
                         <div>
