@@ -58,7 +58,8 @@ final class CtsElementReader implements ElementReaderInterface
 
         $fields = $definition['fields'];
         $texts = array_filter($fields, static fn (array $field): bool => 'text' === $field['type'] && !$field['url']);
-        $images = array_filter($fields, $this->isImage(...));
+        // The header image can be a background, then the template uses it in the stylesheet only
+        $images = 'bgimg' === ($values['ctsimgasbg'] ?? null) ? [] : array_filter($fields, $this->isImage(...));
         $links = array_filter($fields, $this->isLink(...));
         $altTexts = $this->pair($images, $texts, self::ALT_TEXT);
         $linkTexts = $this->pair($links, $texts, self::LINK_TEXT);

@@ -60,6 +60,14 @@ final class CtsElementReaderTest extends TestCase
         $this->assertSame(['a.pdf'], array_keys($item->pdfs));
     }
 
+    public function testIgnoresAnImageUsedAsBackground(): void
+    {
+        $fields = [['ctsimgasbg', 'select'], ['ctsimage', 'fileTree'], ['ctsalternativertext', 'text']];
+
+        $this->assertSame([], $this->read($fields, ['ctsimgasbg' => 'bgimg', 'ctsimage' => ['a']])->images);
+        $this->assertCount(1, $this->read($fields, ['ctsimgasbg' => 'figureimg', 'ctsimage' => ['a']])->images);
+    }
+
     public function testPairsLinksWithTheirText(): void
     {
         $item = $this->read(
