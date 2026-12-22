@@ -29,6 +29,11 @@ class FindingAccess
         $files = [];
 
         $visible = array_filter($findings, function (array $finding) use (&$granted, &$files): bool {
+            // Findings of older versions do not say which files and pages they describe
+            if (!isset($finding['sourceFiles'], $finding['relatedPages'])) {
+                return false;
+            }
+
             $table = 'tl_page' === $finding['itemTable'] ? 'tl_page' : '';
 
             if (!$granted[$finding['area'].$table][$finding['parentId']] ??= $this->isGranted(Area::from($finding['area']), $table, (int) $finding['parentId'])) {
@@ -36,7 +41,7 @@ class FindingAccess
             }
 
             // A finding must not reveal anything about files the user cannot see
-            foreach ($this->decode($finding['sourceFiles'] ?? null) as $path) {
+            foreach ($this->decode($finding['sourceFiles']) as $path) {
                 if (!$files[$path] ??= $this->authorizationChecker->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $path)) {
                     return false;
                 }
@@ -57,7 +62,7 @@ class FindingAccess
      */
     private function describePages(array $finding): array
     {
-        if (!$pages = $this->decode($finding['relatedPages'] ?? null)) {
+        if (!$pages = $this->decode($finding['relatedPages'])) {
             return $finding;
         }
 
@@ -73,9 +78,9 @@ class FindingAccess
     /**
      * @return array<int, string>
      */
-    private function decode(string|null $json): array
+    private function decode(string $json): array
     {
-        return null === $json ? [] : json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        return json_decode($json, true, flags: JSON_THROW_ON_ERROR);
     }
 
     /**

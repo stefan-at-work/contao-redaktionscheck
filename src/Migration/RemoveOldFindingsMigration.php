@@ -27,8 +27,11 @@ class RemoveOldFindingsMigration extends AbstractMigration
             return false;
         }
 
-        return !isset($schemaManager->listTableColumns('tl_redaktionscheck_finding')['sourcefiles'])
-            && false !== $this->connection->fetchOne('SELECT id FROM tl_redaktionscheck_finding LIMIT 1');
+        // The columns already exist if only the schema has been updated before
+        $columns = $schemaManager->listTableColumns('tl_redaktionscheck_finding');
+        $condition = isset($columns['sourcefiles'], $columns['relatedpages']) ? ' WHERE sourceFiles IS NULL OR relatedPages IS NULL' : '';
+
+        return false !== $this->connection->fetchOne('SELECT id FROM tl_redaktionscheck_finding'.$condition.' LIMIT 1');
     }
 
     public function run(): MigrationResult

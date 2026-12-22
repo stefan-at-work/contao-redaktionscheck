@@ -20,7 +20,7 @@ final class FindingAccessTest extends TestCase
         $checker = $this->createStub(AuthorizationCheckerInterface::class);
         $checker->method('isGranted')->willReturnCallback(static fn (string $attribute, mixed $subject): bool => \in_array($attribute.' '.$subject, $granted, true));
 
-        $findings = [['area' => $area, 'itemTable' => $table, 'parentId' => 5]];
+        $findings = [['area' => $area, 'itemTable' => $table, 'parentId' => 5, 'sourceFiles' => '[]', 'relatedPages' => '[]']];
 
         $this->assertSame($expected ? $findings : [], (new FindingAccess($checker))->filter($findings));
     }
@@ -62,6 +62,13 @@ final class FindingAccessTest extends TestCase
         yield 'one of them is hidden' => [['files/a.pdf', 'files/geheim.pdf'], false];
     }
 
+    public function testHidesFindingsOfOlderVersions(): void
+    {
+        $this->assertCount(1, $this->filterWithMounts([]));
+        $this->assertSame([], $this->filterWithMounts(['sourceFiles' => null]));
+        $this->assertSame([], $this->filterWithMounts(['relatedPages' => null]));
+    }
+
     private function filterWithMounts(array $finding): array
     {
         $checker = $this->createStub(AuthorizationCheckerInterface::class);
@@ -71,7 +78,7 @@ final class FindingAccessTest extends TestCase
             default => true,
         });
 
-        return (new FindingAccess($checker))->filter([['area' => 'article', 'itemTable' => 'tl_page', 'parentId' => 5, 'excerpt' => '', ...$finding]]);
+        return (new FindingAccess($checker))->filter([['area' => 'article', 'itemTable' => 'tl_page', 'parentId' => 5, 'excerpt' => '', 'sourceFiles' => '[]', 'relatedPages' => '[]', ...$finding]]);
     }
 
     public static function permissions(): iterable
