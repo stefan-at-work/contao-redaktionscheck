@@ -1,0 +1,69 @@
+{
+    "name": "stefan-at-work/contao-redaktionscheck",
+    "description": "Findet redaktionelle Barrierefreiheitsfehler nach WCAG 2.2 in Contao und zeigt sie im Backend an.",
+    "type": "contao-bundle",
+    "license": "LGPL-3.0-or-later",
+    "keywords": [
+        "contao",
+        "accessibility",
+        "a11y",
+        "wcag",
+        "barrierefreiheit"
+    ],
+    "homepage": "https://github.com/stefan-at-work/contao-redaktionscheck",
+    "support": {
+        "issues": "https://github.com/stefan-at-work/contao-redaktionscheck/issues",
+        "source": "https://github.com/stefan-at-work/contao-redaktionscheck"
+    },
+    "require": {
+        "php": "^8.3",
+        "ext-dom": "*",
+        "ext-libxml": "*",
+        "ext-mbstring": "*",
+        "contao/core-bundle": "^5.7 || ^6.0",
+        "doctrine/dbal": "^3.6 || ^4.0",
+        "knplabs/knp-menu": "^3.4",
+        "league/commonmark": "^2.4",
+        "symfony/config": "^7.4 || ^8.0",
+        "symfony/console": "^7.4 || ^8.0",
+        "symfony/dependency-injection": "^7.4 || ^8.0",
+        "symfony/event-dispatcher": "^7.4 || ^8.0",
+        "symfony/http-foundation": "^7.4 || ^8.0",
+        "symfony/http-kernel": "^7.4 || ^8.0",
+        "symfony/routing": "^7.4 || ^8.0",
+        "symfony/security-bundle": "^7.4 || ^8.0",
+        "symfony/translation-contracts": "^3.5"
+    },
+    "require-dev": {
+        "contao/manager-plugin": "^2.3",
+        "phpunit/phpunit": "^12.0"
+    },
+    "replace": {
+        "stefan-at-work/contao-redaktionscheck-cts": "*"
+    },
+    "suggest": {
+        "contao/news-bundle": "Prüft zusätzlich Nachrichten",
+        "contao/calendar-bundle": "Prüft zusätzlich Termine",
+        "contao/faq-bundle": "Prüft zusätzlich FAQ"
+    },
+    "autoload": {
+        "psr-4": {
+            "StefanAtWork\\RedaktionscheckBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "StefanAtWork\\RedaktionscheckBundle\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "contao-components/installer": true,
+            "contao/manager-plugin": true,
+            "php-http/discovery": false
+        }
+    },
+    "extra": {
+        "contao-manager-plugin": "StefanAtWork\\RedaktionscheckBundle\\ContaoManager\\Plugin"
+    }
+}

@@ -1,0 +1,25 @@
+{% trans_default_domain 'redaktionscheck' %}
+<section
+    id="rc-images"
+    aria-labelledby="rc-images-title"
+    data-rc-images
+    {{- autostart ? ' data-autostart' }}
+    data-url="{{ path('redaktionscheck_images_pending') }}"
+    data-ocr="{{ asset('bundles/redaktionscheck/ocr/tesseract.min.js') }}"
+    data-token="{{ contao.request_token }}"
+    data-text-progress="{{ 'images.progress'|trans }}"
+    data-text-saving="{{ 'images.saving'|trans }}"
+    data-text-error="{{ 'images.error'|trans }}"
+>
+    <h2 id="rc-images-title">{{ 'images.title'|trans }}</h2>
+    <div class="rc-intro">
+        <div>
+            <p class="rc-muted">{{ 'images.intro'|trans }}</p>
+            <p role="status" data-rc-status>{{ 'images.pending'|trans({'%count%': pending_images}) }}</p>
+        </div>
+        <div class="rc-design-actions">
+            <button type="button" class="tl_submit" data-rc-start>{{ 'images.button'|trans }}</button>
+            <button type="button" class="tl_submit" data-rc-cancel hidden>{{ 'design.cancel'|trans }}</button>
+        </div>
+    </div>
+</section>

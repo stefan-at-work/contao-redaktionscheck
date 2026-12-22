@@ -1,0 +1,47 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            $projectDir: '%kernel.project_dir%'
+
+    StefanAtWork\RedaktionscheckBundle\:
+        resource: ../src/
+        exclude:
+            - ../src/ContaoManager/
+            - ../src/RedaktionscheckBundle.php
+            - ../src/Content/{Area,AutocompleteGuesser,Color,Heading,Image,Item,Link,ParsedHtml,Subject}.php
+            - ../src/Design/Measurement.php
+            - ../src/Element/ElementContent.php
+            - ../src/Pdf/{PdfDocument,PdfException,PdfInfo,PdfLexer,PdfReference}.php
+            - ../src/Check/{Severity,Violation}.php
+            - ../src/Scan/{Filter,ScanResult}.php
+
+    StefanAtWork\RedaktionscheckBundle\Check\VagueLinkTextCheck:
+        arguments:
+            $additionalTexts: '%redaktionscheck.vague_link_texts%'
+
+    StefanAtWork\RedaktionscheckBundle\Check\PoorAltTextCheck:
+        arguments:
+            $maxLength: '%redaktionscheck.max_alt_length%'
+
+    StefanAtWork\RedaktionscheckBundle\Content\StyleInspector:
+        arguments:
+            $backgroundColor: '%redaktionscheck.background_color%'
+            $minFontSize: '%redaktionscheck.min_font_size%'
+
+    StefanAtWork\RedaktionscheckBundle\Design\PageList:
+        arguments:
+            $limit: '%redaktionscheck.max_measured_pages%'
+
+    StefanAtWork\RedaktionscheckBundle\Controller\DashboardController:
+        arguments:
+            $minFontSize: '%redaktionscheck.min_font_size%'
+
+    StefanAtWork\RedaktionscheckBundle\Check\CheckRegistry:
+        arguments:
+            $checks: !tagged_iterator redaktionscheck.check
+
+    StefanAtWork\RedaktionscheckBundle\Element\ElementReaders:
+        arguments:
+            $readers: !tagged_iterator redaktionscheck.element_reader

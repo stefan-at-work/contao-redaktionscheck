@@ -1,0 +1,98 @@
+{% trans_default_domain 'redaktionscheck' %}
+{% set result = measurement.result|default %}
+<section
+    id="rc-design"
+    aria-labelledby="rc-design-title"
+    data-rc-design
+    data-url="{{ path('redaktionscheck_measurement_pages') }}"
+    data-axe="{{ asset('bundles/redaktionscheck/axe/axe.min.js') }}"
+    data-token="{{ contao.request_token }}"
+    data-minimum="{{ min_font_size }}"
+    data-text-progress="{{ 'design.progress'|trans }}"
+    data-text-saving="{{ 'design.saving'|trans }}"
+    data-text-error="{{ 'design.error'|trans }}"
+    data-text-none="{{ 'design.none_measured'|trans }}"
+>
+    <h2 id="rc-design-title">{{ 'design.title'|trans }}</h2>
+    <div class="rc-intro">
+        <div>
+            <p class="rc-muted">{{ 'design.intro'|trans }}</p>
+            <p role="status" data-rc-status>
+                {%- if result -%}
+                    {{ 'design.last'|trans({'%date%': measurement.tstamp|date(date_format), '%pages%': result.pages, '%total%': result.total}) }}
+                {%- else -%}
+                    {{ 'design.never'|trans }}
+                {%- endif -%}
+            </p>
+        </div>
+        <div class="rc-design-actions">
+            <button type="button" class="tl_submit" data-rc-measure>{{ 'design.button'|trans }}</button>
+            <button type="button" class="tl_submit" data-rc-cancel hidden>{{ 'design.cancel'|trans }}</button>
+        </div>
+    </div>
+
+    {% if result %}
+        {% if result.findings %}
+            <details class="rc-design-findings">
+                <summary>
+                    {{ 'design.details'|trans }}:
+                    {{ 'design.contrast'|trans }} ({{ result.count('contrast') }}),
+                    {{ 'design.size'|trans }} ({{ result.count('size') }})
+                </summary>
+                <table class="rc-table rc-table--design">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ 'design.values'|trans }}</th>
+                            <th scope="col">{{ 'design.where'|trans }}</th>
+                            <th scope="col">{{ 'design.pages'|trans }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for finding in result.findings %}
+                            <tr>
+                                <td>
+                                    <strong>{{ ('design.' ~ finding.type)|trans }}</strong>
+                                    {% if finding.type == 'contrast' %}
+                                        <p>{{ 'design.ratio'|trans({'%ratio%': finding.ratio|number_format(2, ',', ''), '%required%': finding.required|number_format(1, ',', '')}) }}</p>
+                                        <p class="rc-colors">
+                                            <span class="rc-color" style="background:{{ finding.color }}"></span> {{ finding.color }}
+                                            <span class="rc-color" style="background:{{ finding.background }}"></span> {{ finding.background }}
+                                        </p>
+                                    {% else %}
+                                        <p>{{ 'design.pixels'|trans({'%size%': finding.size, '%min%': min_font_size}) }}</p>
+                                    {% endif %}
+                                    {% if finding.devices|length == 1 %}<p class="rc-muted">{{ ('design.only_' ~ finding.devices|first)|trans }}</p>{% endif %}
+                                </td>
+                                <td>
+                                    <code>{{ finding.selector }}</code>
+                                    {% if finding.text %}<p>{{ 'design.sample'|trans }}: {{ finding.text }}</p>{% endif %}
+                                </td>
+                                <td>
+                                    <ul class="rc-pages">
+                                        {% for page in finding.pages|slice(0, 3) %}
+                                            <li><a href="{{ page.url }}" target="_blank" rel="noopener">{{ page.title }}</a></li>
+                                        {% endfor %}
+                                        {% if finding.pages|length > 3 %}
+                                            <li>{{ 'design.more'|trans({'%count%': finding.pages|length - 3}) }}</li>
+                                        {% endif %}
+                                    </ul>
+                                    {% for id in finding.articles %}
+                                        <p><a href="{{ path('contao_backend', {do: 'article', table: 'tl_content', id}) }}">{{ 'design.article'|trans({'%id%': id}) }}</a></p>
+                                    {% endfor %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </details>
+        {% else %}
+            <p>{{ 'design.empty'|trans }}</p>
+        {% endif %}
+        {% if result.unclear %}
+            <p class="rc-muted">{{ 'design.unclear'|trans({'%count%': result.unclear}) }}</p>
+        {% endif %}
+        {% if result.failed %}
+            <p class="rc-muted">{{ 'design.failed'|trans({'%pages%': result.failed|slice(0, 10)|join(', ')}) }}{% if result.failed|length > 10 %} {{ 'design.more'|trans({'%count%': result.failed|length - 10}) }}{% endif %}</p>
+        {% endif %}
+    {% endif %}
+</section>

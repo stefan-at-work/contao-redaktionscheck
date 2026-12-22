@@ -1,0 +1,55 @@
+{% trans_default_domain 'redaktionscheck' %}
+{% set title = ('check.' ~ finding.checkId ~ '.title')|trans %}
+{% set place = finding.itemLabel ?: finding.itemTable ~ ' ' ~ finding.itemId %}
+<tr>
+    <td>
+        <strong><span class="rc-badge rc-badge--{{ finding.severity }}">{{ ('severity.' ~ finding.severity)|trans }}</span> {{ title }}</strong>
+        {% if finding.excerpt %}
+            <code>{{ finding.excerpt|length > 160 ? finding.excerpt|slice(0, 159) ~ '…' : finding.excerpt }}</code>
+        {% endif %}
+        <p>
+            {{ ('check.' ~ finding.checkId ~ '.help')|trans }}
+            {% if finding.file %}{{ (finding.fileOnly ? 'hint.file_only' : 'hint.file')|trans }}{% endif %}
+        </p>
+        {% if finding.check %}
+            <p class="rc-muted">{{ finding.check.criteria ? 'WCAG ' ~ finding.check.criteria|join(', ') : 'list.recommendation'|trans }}</p>
+        {% endif %}
+        {% if finding.confirmedAt %}
+            <p class="rc-muted">{{ 'list.confirmed_by'|trans({'%name%': finding.confirmedBy, '%date%': finding.confirmedAt|date(date_format)}) }}</p>
+        {% endif %}
+    </td>
+    <td>
+        {% if finding.itemType %}
+            {% set key = (finding.itemTable == 'tl_form_field' ? 'FFL.' : 'CTE.') ~ finding.itemType ~ '.0' %}
+            {% set type = key|trans({}, 'contao_default') %}
+            {{ type == key ? finding.itemType : type }}, ID {{ finding.itemId }}
+        {% else %}
+            {{ 'list.record'|trans }}, ID {{ finding.itemId }}
+        {% endif %}
+        {% if finding.itemType and finding.itemLabel %}
+            <br><span class="rc-muted">{{ finding.itemLabel }}</span>
+        {% endif %}
+        {% if finding.edited %}
+            <br><strong>{{ 'list.edited'|trans }}</strong>
+        {% endif %}
+        {% if not finding.published %}
+            <br><em>{{ 'list.unpublished'|trans }}</em>
+        {% endif %}
+    </td>
+    <td class="rc-actions">
+        {% if finding.fileUrl %}
+            <a href="{{ finding.fileUrl }}" class="tl_submit" aria-label="{{ 'action.edit_file'|trans }}: {{ finding.file }}">{{ 'action.edit_file'|trans }}</a>
+        {% endif %}
+        {% if not (finding.fileOnly and finding.fileUrl) %}
+            {% set edit = (finding.fileUrl ? 'action.edit_element' : 'action.edit')|trans %}
+            <a href="{{ finding.editUrl }}" class="tl_submit" aria-label="{{ edit }}: {{ title }}, {{ place }}">{{ edit }}</a>
+        {% endif %}
+        {% if finding.check and finding.check.confirmable %}
+            {% set label = finding.confirmedAt ? 'action.reopen' : (finding.checkId in ['missing_alt_text', 'custom_element_alt_text'] ? 'action.confirm_decorative' : 'action.confirm') %}
+            <form method="post" action="{{ path('redaktionscheck_confirm', query|merge({fingerprint: finding.fingerprint, page})) }}">
+                <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                <button type="submit" class="tl_submit" aria-label="{{ label|trans }}: {{ title }}, {{ place }}">{{ label|trans }}</button>
+            </form>
+        {% endif %}
+    </td>
+</tr>

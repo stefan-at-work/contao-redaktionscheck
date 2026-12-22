@@ -1,0 +1,3 @@
+redaktionscheck:
+    resource: ../src/Controller
+    type: attribute

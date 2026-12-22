@@ -1,0 +1,165 @@
+{% trans_default_domain 'redaktionscheck' %}
+{% extends '@Contao/be_main.html.twig' %}
+
+{% block head %}
+    {{ parent() }}
+    <link rel="stylesheet" href="{{ asset('bundles/redaktionscheck/redaktionscheck.css') }}">
+    <script src="{{ asset('bundles/redaktionscheck/measure.js') }}" defer></script>
+    <script src="{{ asset('bundles/redaktionscheck/images.js') }}" defer></script>
+{% endblock %}
+
+{% block main %}
+    {% set query = filter.toQuery() %}
+    <main id="main" aria-labelledby="main_headline">
+        <div class="content-top">
+            <h1 id="main_headline">{{ headline }}</h1>
+        </div>
+
+        <div class="content redaktionscheck">
+            {% for message in app.flashes('redaktionscheck') %}
+                <p class="tl_confirm" role="status">{{ message }}</p>
+            {% endfor %}
+
+            <div class="rc-intro">
+                <div>
+                    <p>
+                        {%- if last_run -%}
+                            {{ 'scan.last'|trans({'%date%': last_run.tstamp|date(date_format), '%items%': last_run.items}) }}
+                        {%- else -%}
+                            {{ 'scan.never'|trans }}
+                        {%- endif -%}
+                    </p>
+                    <p class="rc-muted">{{ 'disclaimer'|trans }}</p>
+                </div>
+                <form method="post" action="{{ path('redaktionscheck_scan', query) }}">
+                    <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                    <button type="submit" class="tl_submit">{{ 'scan.button'|trans }}</button>
+                </form>
+            </div>
+
+            {% set autostart = app.flashes('redaktionscheck_images')|length > 0 %}
+            {% if pending_images %}
+                {{ include('@Redaktionscheck/_images.html.twig', {pending_images, autostart}, with_context = false) }}
+            {% endif %}
+
+            {% if last_run %}
+                <section aria-labelledby="rc-summary">
+                    <h2 id="rc-summary">{{ 'summary.title'|trans }}</h2>
+                    <dl class="rc-tiles">
+                        {% for key in ['error', 'review', 'subjects', 'confirmed'] %}
+                            <div class="rc-tile rc-tile--{{ key }}">
+                                <dt>{{ ('summary.' ~ key)|trans }}</dt>
+                                <dd>{{ summary[key] }}</dd>
+                            </div>
+                        {% endfor %}
+                    </dl>
+                    {% if summary.checks %}
+                        <h3>{{ 'summary.checks'|trans }}</h3>
+                        <ul class="rc-top">
+                            {% for id, count in summary.checks|slice(0, 6) %}
+                                <li>
+                                    <a href="{{ path('redaktionscheck_dashboard', {check: id}) }}"{% if filter.check == id %} aria-current="true"{% endif %}>
+                                        <span>{{ ('check.' ~ id ~ '.title')|trans }}</span>
+                                        <span class="rc-count">{{ count }}</span>
+                                    </a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </section>
+
+                {% if show_design %}
+                    {{ include('@Redaktionscheck/_design.html.twig', {measurement, min_font_size, date_format}, with_context = false) }}
+                {% endif %}
+
+                <section aria-labelledby="rc-list">
+                    <h2 id="rc-list">{{ 'list.title'|trans }}</h2>
+
+                    <form method="get" action="{{ path('redaktionscheck_dashboard') }}" class="rc-filter" aria-label="{{ 'filter.title'|trans }}">
+                        <div>
+                            <label for="rc-status">{{ 'filter.status'|trans }}</label>
+                            <select id="rc-status" name="status" class="tl_select">
+                                <option value="">{{ 'filter.open'|trans }}</option>
+                                <option value="confirmed"{{ filter.status == 'confirmed' ? ' selected' }}>{{ 'summary.confirmed'|trans }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="rc-severity">{{ 'filter.severity'|trans }}</label>
+                            <select id="rc-severity" name="severity" class="tl_select">
+                                <option value="">{{ 'filter.all'|trans }}</option>
+                                {% for value in ['error', 'review'] %}
+                                    <option value="{{ value }}"{{ filter.severity == value ? ' selected' }}>{{ ('severity.' ~ value)|trans }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="rc-area">{{ 'filter.area'|trans }}</label>
+                            <select id="rc-area" name="area" class="tl_select">
+                                <option value="">{{ 'filter.all'|trans }}</option>
+                                {% for area in areas %}
+                                    <option value="{{ area.value }}"{{ filter.area == area.value ? ' selected' }}>{{ ('area.' ~ area.value)|trans }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="rc-check">{{ 'filter.check'|trans }}</label>
+                            <select id="rc-check" name="check" class="tl_select">
+                                <option value="">{{ 'filter.all'|trans }}</option>
+                                {% for id in checks|keys %}
+                                    <option value="{{ id }}"{{ filter.check == id ? ' selected' }}>{{ ('check.' ~ id ~ '.title')|trans }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="rc-checkbox">
+                            <input type="checkbox" id="rc-published" name="published" value="1"{{ filter.publishedOnly ? ' checked' }}>
+                            <label for="rc-published">{{ 'filter.published'|trans }}</label>
+                        </div>
+                        <div class="rc-filter-actions">
+                            <button type="submit" class="tl_submit">{{ 'filter.apply'|trans }}</button>
+                            {% if query %}
+                                <a href="{{ path('redaktionscheck_dashboard', {reset: 1}) }}">{{ 'filter.reset'|trans }}</a>
+                            {% endif %}
+                        </div>
+                    </form>
+
+                    {% for subject in subjects %}
+                        <section class="rc-subject" aria-labelledby="rc-{{ subject.key }}">
+                            <h3 id="rc-{{ subject.key }}">
+                                <span class="rc-muted">{{ ('subject.' ~ subject.area)|trans }}:</span> {{ subject.title }}
+                                <small>{{ subject.context }}</small>
+                            </h3>
+                            <table class="rc-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">{{ 'list.finding'|trans }}</th>
+                                        <th scope="col">{{ 'list.place'|trans }}</th>
+                                        <th scope="col">{{ 'list.actions'|trans }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for finding in subject.findings %}
+                                        {{ include('@Redaktionscheck/_finding.html.twig', {finding, query, page, date_format}, with_context = false) }}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </section>
+                    {% else %}
+                        <p class="tl_info">{{ 'list.none'|trans }}</p>
+                    {% endfor %}
+
+                    {% if pages|length > 1 %}
+                        <nav class="rc-pagination" aria-label="{{ 'pagination.label'|trans }}">
+                            <ul>
+                                {% for number in pages %}
+                                    <li>
+                                        <a href="{{ path('redaktionscheck_dashboard', query|merge({page: number})) }}" aria-label="{{ 'pagination.page'|trans({'%page%': number}) }}"{% if number == page %} aria-current="page"{% endif %}>{{ number }}</a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </nav>
+                    {% endif %}
+                </section>
+            {% endif %}
+        </div>
+    </main>
+{% endblock %}
