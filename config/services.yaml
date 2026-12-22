@@ -13,9 +13,13 @@ services:
             - ../src/Content/{Area,AutocompleteGuesser,Color,Heading,Image,Item,Link,ParsedHtml,Subject}.php
             - ../src/Design/Measurement.php
             - ../src/Element/ElementContent.php
-            - ../src/Pdf/{PdfDocument,PdfException,PdfInfo,PdfLexer,PdfReference}.php
+            - ../src/Pdf/{PdfBudget,PdfDocument,PdfException,PdfInfo,PdfLexer,PdfReference}.php
             - ../src/Check/{Severity,Violation}.php
             - ../src/Scan/{Filter,ScanResult}.php
+
+    StefanAtWork\RedaktionscheckBundle\Content\UploadDirectory:
+        arguments:
+            $uploadPath: '%contao.upload_path%'
 
     StefanAtWork\RedaktionscheckBundle\Check\VagueLinkTextCheck:
         arguments:

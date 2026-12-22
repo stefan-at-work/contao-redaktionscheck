@@ -10,7 +10,12 @@ namespace StefanAtWork\RedaktionscheckBundle\Pdf;
  */
 final class PdfDocument
 {
-    private const MAX_STREAM_LENGTH = 32 * 1024 * 1024;
+    private const MAX_STREAM_LENGTH = 8 * 1024 * 1024;
+    private const MAX_TABLE_LENGTH = 16 * 1024 * 1024;
+    private const MAX_OBJECTS = 500000;
+
+    /** Cross-reference streams have a few bytes per row */
+    private const MAX_COLUMNS = 1024;
 
     /** @var array<string, mixed> */
     public readonly array $trailer;
@@ -21,18 +26,24 @@ final class PdfDocument
     /** The position of the header, because some files start with other data */
     private int $start;
 
-    /** @var array<int, array{int, int}|null> Position of the object, or the number of its object stream and its index */
+    private int $size;
+
+    /** @var array<int, int|null> Position of the object, or the number of its object stream */
     private array $objects = [];
 
-    /** @var array<int, true> */
+    /** @var array<int, int> Index of the object in its object stream */
     private array $compressed = [];
 
-    /** @var array<int, array{string, list<int>}> */
+    /** @var array<int, array{string, list<int>}|null> Null while the stream is being read */
     private array $objectStreams = [];
+
+    private readonly PdfBudget $budget;
 
     public function __construct(string $path)
     {
         $this->file = @fopen($path, 'r') ?: throw new PdfException('Cannot open the file.');
+        $this->budget = new PdfBudget();
+        $this->size = (int) (fstat($this->file)['size'] ?? 0);
         $start = strpos($this->bytes(0, 1024), '%PDF-');
 
         if (false === $start) {
@@ -40,9 +51,7 @@ final class PdfDocument
         }
 
         $this->start = $start;
-
-        $size = (int) fstat($this->file)['size'];
-        $tail = $this->bytes(max(0, $size - 2048), 2048);
+        $tail = $this->bytes(max(0, $this->size - 2048), 2048);
 
         if (!preg_match_all('/startxref\s+(\d+)/', $tail, $matches)) {
             throw new PdfException('The cross-reference table is missing.');
@@ -112,6 +121,7 @@ final class PdfDocument
                 continue;
             }
 
+            $this->validatePosition($position);
             $seen[$position] = true;
             $isTable = str_starts_with(ltrim($this->bytes($this->start + $position, 64), "\0\t\n\f\r "), 'xref');
             $section = $isTable ? $this->readTable($position) : $this->readReferenceStream($position);
@@ -138,7 +148,7 @@ final class PdfDocument
             $chunk = $this->bytes($this->start + $position + \strlen($data), 65536);
             $data .= $chunk;
             $end = strpos($data, 'trailer', max(0, \strlen($data) - \strlen($chunk) - 10));
-        } while (false === $end && '' !== $chunk && \strlen($data) < self::MAX_STREAM_LENGTH);
+        } while (false === $end && '' !== $chunk && \strlen($data) < self::MAX_TABLE_LENGTH);
 
         if (false === $end) {
             throw new PdfException('The trailer is missing.');
@@ -158,12 +168,12 @@ final class PdfDocument
                     $number = 0;
                 }
 
-                $this->register($number + $i, 'n' === $entry[3] ? [(int) $entry[1], 0] : null);
+                $this->register($number + $i, 'n' === $entry[3] ? (int) $entry[1] : null);
             }
         }
 
         // The dictionary can be longer than the data that has been read so far
-        $trailer = (new PdfLexer($this->bytes($this->start + $position + $end + 7, 65536)))->value();
+        $trailer = $this->lexer($this->bytes($this->start + $position + $end + 7, 65536))->value();
 
         return \is_array($trailer) ? $trailer : throw new PdfException('The trailer is invalid.');
     }
@@ -179,25 +189,31 @@ final class PdfDocument
             throw new PdfException('The cross-reference stream is invalid.');
         }
 
-        $data = $this->decode($dictionary, $streamPosition);
-        $widths = array_map(intval(...), $dictionary['W']);
-        $length = array_sum($widths);
+        $widths = $dictionary['W'];
         $index = $dictionary['Index'] ?? [0, $dictionary['Size'] ?? 0];
 
-        if ($length < 1 || min($widths) < 0 || !\is_array($index)) {
+        // Seven bytes are the most that always fit into an integer
+        if (!\is_array($index) || $widths !== array_filter($widths, static fn (mixed $width): bool => \is_int($width) && $width >= 0 && $width <= 7)) {
             throw new PdfException('The cross-reference stream is invalid.');
         }
 
+        $length = array_sum($widths);
+
+        if ($length < 1 || $index !== array_filter($index, static fn (mixed $number): bool => \is_int($number) && $number >= 0 && $number <= 0xFFFFFFFF)) {
+            throw new PdfException('The cross-reference stream is invalid.');
+        }
+
+        $data = $this->decode($dictionary, $streamPosition);
         $offset = 0;
 
         foreach (array_chunk($index, 2) as $range) {
-            for ($i = 0; $i < (int) ($range[1] ?? 0) && $offset + $length <= \strlen($data); ++$i) {
+            for ($i = 0; $i < ($range[1] ?? 0) && $offset + $length <= \strlen($data); ++$i) {
                 $type = $widths[0] ? $this->number($data, $offset, $widths[0]) : 1;
                 $second = $this->number($data, $offset + $widths[0], $widths[1]);
                 $third = $this->number($data, $offset + $widths[0] + $widths[1], $widths[2]);
                 $offset += $length;
 
-                $this->register((int) $range[0] + $i, 0 === $type ? null : [$second, $third], 2 === $type);
+                $this->register($range[0] + $i, 0 === $type ? null : $second, 2 === $type ? $third : null);
             }
         }
 
@@ -205,19 +221,26 @@ final class PdfDocument
     }
 
     /**
-     * @param array{int, int}|null $entry
+     * @param int|null $position Null if the object has been deleted, otherwise its position or the number of its object stream
+     * @param int|null $index    The index in the object stream
      */
-    private function register(int $number, array|null $entry, bool $compressed = false): void
+    private function register(int $number, int|null $position, int|null $index = null): void
     {
+        $this->budget->spend(32);
+
         // Newer sections come first
         if (\array_key_exists($number, $this->objects)) {
             return;
         }
 
-        $this->objects[$number] = $entry;
+        if (\count($this->objects) >= self::MAX_OBJECTS) {
+            throw new PdfException('The file has too many objects.');
+        }
 
-        if ($compressed) {
-            $this->compressed[$number] = true;
+        $this->objects[$number] = $position;
+
+        if (null !== $index) {
+            $this->compressed[$number] = $index;
         }
     }
 
@@ -226,17 +249,17 @@ final class PdfDocument
      */
     private function object(int $number): array
     {
-        if (!$entry = $this->objects[$number] ?? null) {
+        if (null === $position = $this->objects[$number] ?? null) {
             return [null, 0];
         }
 
         if (!isset($this->compressed[$number])) {
-            return $this->readObject($entry[0], $number);
+            return $this->readObject($position, $number);
         }
 
-        [$data, $offsets] = $this->objectStream($entry[0]);
+        [$data, $offsets] = $this->objectStream($position);
 
-        return [(new PdfLexer($data, $offsets[$entry[1]] ?? throw new PdfException('The object is missing.')))->value(), 0];
+        return [$this->lexer($data, $offsets[$this->compressed[$number]] ?? throw new PdfException('The object is missing.'))->value(), 0];
     }
 
     /**
@@ -245,23 +268,37 @@ final class PdfDocument
     private function objectStream(int $number): array
     {
         if (!isset($this->objectStreams[$number])) {
+            // The length of the stream can be stored in the stream itself
+            if (\array_key_exists($number, $this->objectStreams)) {
+                throw new PdfException('Circular reference.');
+            }
+
+            $this->objectStreams[$number] = null;
+
             if ($this->isEncrypted() || isset($this->compressed[$number]) || !isset($this->objects[$number])) {
                 throw new PdfException('The object stream cannot be read.');
             }
 
-            [$dictionary, $position] = $this->readObject($this->objects[$number][0], $number);
+            [$dictionary, $position] = $this->readObject($this->objects[$number], $number);
 
             if (!\is_array($dictionary)) {
                 throw new PdfException('The object stream is invalid.');
             }
 
             $data = $this->decode($dictionary, $position);
-            $lexer = new PdfLexer($data);
+            $count = $this->resolve($dictionary['N'] ?? 0);
+            $first = $this->resolve($dictionary['First'] ?? 0);
+
+            if (!\is_int($count) || !\is_int($first)) {
+                throw new PdfException('The object stream is invalid.');
+            }
+
+            $lexer = $this->lexer($data);
             $offsets = [];
 
-            for ($i = 0; $i < (int) $this->resolve($dictionary['N'] ?? 0); ++$i) {
+            for ($i = 0; $i < $count; ++$i) {
                 $lexer->integer();
-                $offsets[] = (int) $this->resolve($dictionary['First'] ?? 0) + $lexer->integer();
+                $offsets[] = $this->validateOffset($first + $lexer->integer(), \strlen($data));
             }
 
             $this->objectStreams[$number] = [$data, $offsets];
@@ -275,12 +312,13 @@ final class PdfDocument
      */
     private function readObject(int $position, int|null $number = null): array
     {
+        $this->validatePosition($position);
         $position += $this->start;
 
         // Most objects are small, so only read more if it is necessary
-        foreach ([4096, 262144, 8388608] as $length) {
+        foreach ([4096, 262144, 2097152] as $length) {
             try {
-                $lexer = new PdfLexer($data = $this->bytes($position, $length));
+                $lexer = $this->lexer($data = $this->bytes($position, $length));
                 $found = $lexer->integer();
                 $lexer->integer();
 
@@ -337,34 +375,52 @@ final class PdfDocument
             throw new PdfException('The stream cannot be decompressed.');
         }
 
+        // Compressed data can be a thousand times longer
+        $this->budget->spend(4 * \strlen($data));
+
         $parameters = $this->resolve($dictionary['DecodeParms'] ?? []);
         $parameters = $this->dictionary(\is_array($parameters) && array_is_list($parameters) ? $parameters[0] ?? [] : $parameters);
 
-        return match (true) {
-            ($parameters['Predictor'] ?? 1) < 2 => $data,
-            $parameters['Predictor'] >= 10 => $this->unpredict($data, max(1, (int) ($parameters['Columns'] ?? 1))),
-            default => throw new PdfException('The compression is not supported.'),
-        };
+        $predictor = $this->resolve($parameters['Predictor'] ?? 1);
+
+        if (!\is_int($predictor) || $predictor > 1 && $predictor < 10) {
+            throw new PdfException('The compression is not supported.');
+        }
+
+        return $predictor < 2 ? $data : $this->unpredict($data, $parameters);
     }
 
     /**
      * Reverts the PNG filters for rows with one byte per column.
+     *
+     * @param array<string, mixed> $parameters
      */
-    private function unpredict(string $data, int $columns): string
+    private function unpredict(string $data, array $parameters): string
     {
+        $columns = $this->resolve($parameters['Columns'] ?? 1);
+
+        if (
+            !\is_int($columns) || $columns < 1 || $columns > self::MAX_COLUMNS
+            || 1 !== $this->resolve($parameters['Colors'] ?? 1)
+            || 8 !== $this->resolve($parameters['BitsPerComponent'] ?? 8)
+        ) {
+            throw new PdfException('The compression is not supported.');
+        }
+
+        $this->budget->spend(8 * \strlen($data));
+
         $result = '';
         $previous = array_fill(0, $columns, 0);
 
-        foreach (str_split($data, $columns + 1) as $row) {
-            $bytes = array_values(unpack('C*', $row) ?: []);
-            $filter = array_shift($bytes);
+        for ($offset = 0, $end = \strlen($data); $offset < $end; $offset += $columns + 1) {
+            $filter = \ord($data[$offset]);
+            $bytes = [];
+            $left = $upLeft = 0;
 
-            foreach ($bytes as $i => $byte) {
-                $left = $i ? $bytes[$i - 1] : 0;
+            for ($i = 0; $i < $columns && $offset + $i + 1 < $end; ++$i) {
                 $up = $previous[$i];
-                $upLeft = $i ? $previous[$i - 1] : 0;
 
-                $bytes[$i] = ($byte + match ($filter) {
+                $left = (\ord($data[$offset + $i + 1]) + match ($filter) {
                     0 => 0,
                     1 => $left,
                     2 => $up,
@@ -372,6 +428,9 @@ final class PdfDocument
                     4 => $this->paeth($left, $up, $upLeft),
                     default => throw new PdfException('The compression is not supported.'),
                 }) & 255;
+
+                $bytes[] = $left;
+                $upLeft = $up;
             }
 
             $result .= pack('C*', ...$bytes);
@@ -400,12 +459,31 @@ final class PdfDocument
         return $number;
     }
 
+    private function lexer(string $data, int $offset = 0): PdfLexer
+    {
+        return new PdfLexer($data, $offset, $this->budget);
+    }
+
+    private function validatePosition(int $position): void
+    {
+        $this->validateOffset($position, $this->size);
+    }
+
+    private function validateOffset(float|int $offset, int $length): int
+    {
+        // The sum of two large integers is a float
+        return \is_int($offset) && $offset >= 0 && $offset <= $length ? $offset : throw new PdfException('The position is invalid.');
+    }
+
     private function bytes(int $position, int $length): string
     {
         if ($length < 1 || 0 !== fseek($this->file, $position)) {
             return '';
         }
 
-        return (string) stream_get_contents($this->file, $length);
+        $data = (string) stream_get_contents($this->file, $length);
+        $this->budget->spend(\strlen($data));
+
+        return $data;
     }
 }

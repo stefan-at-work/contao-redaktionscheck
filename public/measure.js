@@ -1,6 +1,7 @@
 /**
  * Measures colours and font sizes on the finished pages. Every page is loaded in an
- * invisible frame. This only works for pages with the same address as the back end.
+ * invisible frame that has no access to the back end. This only works for pages with the
+ * same address as the back end.
  */
 (() => {
     if (window.redaktionscheckMeasure) {
@@ -14,225 +15,95 @@
     const HEIGHT = 900;
     const PARALLEL = 2;
     const LOAD_TIMEOUT = 20000;
-    const IGNORED = ['.sf-toolbar', '.sf-minitoolbar', '#contao-preview-toolbar', '.cto-toolbar'];
+    const MEASURE_TIMEOUT = 60000;
+    const MAX_FINDINGS = 1000;
 
-    const wait = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
-    const squish = (text) => text.replace(/[\s\u00a0]+/g, ' ').trim();
+    /**
+     * Prepares the page so that it can be shown in a frame without its own address.
+     */
+    const loadPage = async (url, scripts) => {
+        const response = await fetch(url, { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(LOAD_TIMEOUT) });
 
-    const loadFrame = (url, container) => new Promise((resolve, reject) => {
+        // Do not measure error pages or other websites
+        if (!response.ok || new URL(response.url).origin !== location.origin || !response.headers.get('Content-Type')?.includes('html')) {
+            throw new Error('The page cannot be loaded.');
+        }
+
+        const html = await response.text();
+        const base = new DOMParser().parseFromString(html, 'text/html').querySelector('base[href]')?.getAttribute('href') ?? '';
+        const head = document.createElement('head');
+
+        head.append(Object.assign(document.createElement('base'), { href: new URL(base, response.url).href }));
+
+        for (const script of scripts) {
+            head.append(Object.assign(document.createElement('script'), { src: new URL(script, location.href).href }));
+        }
+
+        // The browser adds these elements to the head of the page
+        return `<!DOCTYPE html>${head.innerHTML}${html}`;
+    };
+
+    const loadFrame = (html, container) => new Promise((resolve) => {
         const frame = document.createElement('iframe');
 
-        // Without permission to open dialogs or to leave the back end
-        frame.setAttribute('sandbox', 'allow-same-origin allow-scripts');
+        // Never add "allow-same-origin", because the scripts of the page could then use the
+        // back end with the permissions of the current user
+        frame.setAttribute('sandbox', 'allow-scripts');
         frame.setAttribute('allow', "autoplay 'none'");
         frame.tabIndex = -1;
         frame.width = WIDTHS.desktop;
         frame.height = HEIGHT;
-        frame.src = url;
+        frame.srcdoc = html;
 
-        const timeout = setTimeout(() => finish(), LOAD_TIMEOUT);
+        const timeout = setTimeout(() => resolve(frame), LOAD_TIMEOUT);
 
-        const finish = () => {
+        frame.addEventListener('load', () => {
             clearTimeout(timeout);
+            resolve(frame);
+        }, { once: true });
 
-            let loaded = false;
-
-            try {
-                // The document is not accessible if the page redirects to another website
-                loaded = frame.contentDocument?.body && 'about:blank' !== frame.contentWindow.location.href
-                    // Do not measure error pages
-                    && !(frame.contentWindow.performance.getEntriesByType('navigation')[0]?.responseStatus >= 400);
-            } catch {}
-
-            if (loaded) {
-                resolve(frame);
-            } else {
-                frame.remove();
-                reject(new Error('The page cannot be loaded.'));
-            }
-        };
-
-        frame.addEventListener('load', finish, { once: true });
         container.append(frame);
     });
 
-    const disableAnimations = async (page) => {
-        const { document: content } = page;
+    /**
+     * Asks the script in the frame, see measure-page.js. The answer is not trusted, because
+     * it could also come from another script of the page.
+     */
+    const askFrame = (frame, minimum) => new Promise((resolve, reject) => {
+        const { port1, port2 } = new MessageChannel();
+        const timeout = setTimeout(() => {
+            port1.close();
+            reject(new Error('The page does not answer.'));
+        }, MEASURE_TIMEOUT);
 
-        try {
-            // Texts that fade in would have the wrong colour. Unlike a style element,
-            // this is not blocked by a content security policy.
-            const styles = new page.CSSStyleSheet();
-            styles.replaceSync('*, *::before, *::after { animation: none !important; transition: none !important; }');
-            content.adoptedStyleSheets = [...content.adoptedStyleSheets, styles];
-        } catch {}
+        port1.onmessage = ({ data }) => {
+            clearTimeout(timeout);
+            port1.close();
 
-        await Promise.race([content.fonts?.ready, wait(3000)]);
-    };
+            if (Array.isArray(data?.findings)) {
+                resolve({ unclear: Number(data.unclear) || 0, findings: data.findings.slice(0, MAX_FINDINGS) });
+            } else {
+                reject(new Error(data?.error ?? 'The answer is invalid.'));
+            }
+        };
 
-    const showContents = async (page) => {
-        const { document: content } = page;
-
-        // Some contents only appear while scrolling
-        for (let top = 0, i = 0; top < content.documentElement.scrollHeight && i < 30; top += HEIGHT, ++i) {
-            page.scrollTo(0, top);
-            await wait(40);
-        }
-
-        page.scrollTo(0, 0);
-        await wait(300);
-    };
-
-    const loadAxe = (page, url) => new Promise((resolve, reject) => {
-        const script = page.document.createElement('script');
-        const nonce = [...page.document.scripts].find((element) => element.nonce)?.nonce;
-
-        if (nonce) {
-            script.nonce = nonce;
-        }
-
-        script.src = url;
-        script.addEventListener('load', () => resolve(page.axe));
-        script.addEventListener('error', () => reject(new Error('The page does not allow scripts.')));
-        page.document.head.append(script);
+        frame.contentWindow.postMessage({ redaktionscheck: true, minimum }, '*', [port2]);
     });
 
-    /**
-     * Describes the element in a way that is the same on every page.
-     */
-    const describe = (element) => {
-        const name = (node) => node.localName + [...node.classList]
-            .filter((value) => !/\d{2,}|^(?:first|last|even|odd|active|trail|block)$/.test(value))
-            .slice(0, 2)
-            .map((value) => `.${value}`)
-            .join('');
-
-        const names = [name(element)];
-
-        for (let parent = element.parentElement; parent && names.length < 3 && 'body' !== parent.localName; parent = parent.parentElement) {
-            // A landmark or a class says where to look
-            if (parent.classList.length || /^(?:header|footer|nav|main|aside)$/.test(parent.localName)) {
-                names.unshift(name(parent));
-            }
-        }
-
-        return names.join(' ');
-    };
-
-    /**
-     * Returns the article that contains the element, unless it has an ID of its own.
-     */
-    const findArticle = (element) => parseInt(element.closest('.mod_article')?.id.match(/^article-(\d+)$/)?.[1] ?? '0', 10);
-
-    const isVisible = (page, element) => {
-        if (element.checkVisibility && !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
-            return false;
-        }
-
-        // Texts that are only meant for screen readers
-        for (let node = element; node && 'body' !== node.localName; node = node.parentElement) {
-            const style = page.getComputedStyle(node);
-            const box = node.getBoundingClientRect();
-
-            if ('inline' !== style.display && 'contents' !== style.display && 'visible' !== style.overflow && (box.width <= 1 || box.height <= 1)) {
-                return false;
-            }
-
-            if ('0' === style.opacity || 'hidden' === style.visibility || ('absolute' === style.position && /^rect\((?:0|1)px/.test(style.clip))) {
-                return false;
-            }
-        }
-
-        const box = element.getBoundingClientRect();
-
-        return box.width > 1 && box.height > 1 && box.right + page.scrollX > 0 && box.bottom + page.scrollY > 0;
-    };
-
-    const measureSizes = (page, minimum) => {
-        const walker = page.document.createTreeWalker(page.document.body, NodeFilter.SHOW_TEXT);
-        const elements = new Set();
-        const findings = [];
-
-        while (walker.nextNode()) {
-            let element = walker.currentNode.parentElement;
-
-            if (!element || '' === squish(walker.currentNode.data)) {
-                continue;
-            }
-
-            // Links and emphasised words usually have the size of their paragraph
-            while (element.parentElement && 'inline' === page.getComputedStyle(element).display && page.getComputedStyle(element.parentElement).fontSize === page.getComputedStyle(element).fontSize) {
-                element = element.parentElement;
-            }
-
-            if (elements.has(element)) {
-                continue;
-            }
-
-            elements.add(element);
-
-            if (element.closest(['script', 'style', 'noscript', 'template', 'sup', 'sub', 'svg', ...IGNORED].join(','))) {
-                continue;
-            }
-
-            const size = parseFloat(page.getComputedStyle(element).fontSize);
-
-            if (size > 0 && size < minimum && isVisible(page, element)) {
-                findings.push({ type: 'size', size: Math.round(size * 10) / 10, element });
-            }
-        }
-
-        return findings;
-    };
-
-    const measureContrast = async (page, axe) => {
-        const result = await axe.run(
-            { exclude: IGNORED.map((selector) => [selector]) },
-            { runOnly: ['color-contrast'], resultTypes: ['violations', 'incomplete'], elementRef: true, iframes: false },
-        );
-
-        const nodes = (list) => list.flatMap((rule) => rule.nodes);
-
-        return {
-            unclear: nodes(result.incomplete).length,
-            findings: nodes(result.violations).map((node) => {
-                const data = node.any[0]?.data ?? {};
-
-                return {
-                    type: 'contrast',
-                    color: data.fgColor,
-                    background: data.bgColor,
-                    required: parseFloat(data.expectedContrastRatio),
-                    element: node.element,
-                };
-            }).filter((finding) => finding.element && finding.color && finding.background),
-        };
-    };
-
     const measurePage = async ({ url }, options) => {
-        const frame = await loadFrame(url, options.container);
+        const frame = await loadFrame(await loadPage(url, options.scripts), options.container);
 
         try {
-            const page = frame.contentWindow;
-            await disableAnimations(page);
-            const axe = await loadAxe(page, options.axe);
             const result = { unclear: 0, findings: [] };
 
             for (const [device, width] of Object.entries(WIDTHS)) {
                 frame.width = width;
-                await showContents(page);
 
-                const contrast = await measureContrast(page, axe);
+                const { unclear, findings } = await askFrame(frame, options.minimum);
 
                 // The same texts are unclear on both devices
-                result.unclear = Math.max(result.unclear, contrast.unclear);
-                result.findings.push(...[...contrast.findings, ...measureSizes(page, options.minimum)].map(({ element, ...finding }) => ({
-                    ...finding,
-                    device,
-                    article: findArticle(element),
-                    text: squish(element.textContent).slice(0, 100),
-                    selector: describe(element),
-                })));
+                result.unclear = Math.max(result.unclear, unclear);
+                result.findings.push(...findings.map((finding) => ({ ...finding, device })));
             }
 
             return result;
@@ -246,7 +117,7 @@
         const start = section.querySelector('[data-rc-measure]');
         const cancel = section.querySelector('[data-rc-cancel]');
         const container = document.createElement('div');
-        const { url, axe, token, minimum, textProgress, textSaving, textError, textNone } = section.dataset;
+        const { url, axe, script, token, minimum, textProgress, textSaving, textError, textNone } = section.dataset;
 
         const previous = status.textContent;
         const groups = new Map();
@@ -288,7 +159,7 @@
                             throw new Error('The page has another address.');
                         }
 
-                        const result = await measurePage(page, { container, axe, minimum: parseInt(minimum, 10) });
+                        const result = await measurePage(page, { container, scripts: [axe, script], minimum: parseInt(minimum, 10) });
                         ++measured;
                         unclear += result.unclear;
 

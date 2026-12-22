@@ -5,28 +5,32 @@ declare(strict_types=1);
 namespace StefanAtWork\RedaktionscheckBundle\Pdf;
 
 use StefanAtWork\RedaktionscheckBundle\Content\Text;
+use StefanAtWork\RedaktionscheckBundle\Content\UploadDirectory;
 
 /**
  * Reads what screen readers need from a PDF file.
  */
 class PdfInspector
 {
+    private const MAX_TEXT_LENGTH = 4096;
+
     /** @var array<string, PdfInfo|null> */
     private array $cache = [];
 
-    public function __construct(private readonly string $projectDir)
+    public function __construct(private readonly UploadDirectory $uploads)
     {
     }
 
     /**
      * @param string $path Relative to the project directory
      *
-     * @return PdfInfo|null Null if the file does not exist
+     * @return PdfInfo|null Null if there is no such file in the upload directory
      */
     public function inspect(string $path): PdfInfo|null
     {
         if (!\array_key_exists($path, $this->cache)) {
-            $this->cache[$path] = is_file($this->projectDir.'/'.$path) ? $this->read($path) : null;
+            $file = $this->uploads->resolve($path);
+            $this->cache[$path] = null !== $file ? $this->read($path, $file) : null;
         }
 
         return $this->cache[$path];
@@ -37,10 +41,10 @@ class PdfInspector
         $this->cache = [];
     }
 
-    private function read(string $path): PdfInfo
+    private function read(string $path, string $file): PdfInfo
     {
         try {
-            $document = new PdfDocument($this->projectDir.'/'.$path);
+            $document = new PdfDocument($file);
             $catalog = $document->dictionary($document->trailer['Root'] ?? null);
 
             if ('/Catalog' !== $document->resolve($catalog['Type'] ?? null)) {
@@ -56,7 +60,8 @@ class PdfInspector
                 $this->title($document, $catalog),
                 $this->text($document, $catalog['Lang'] ?? null) ?: $this->structureLanguage($document, $structure),
             );
-        } catch (PdfException) {
+        } catch (PdfException|\Error) {
+            // Not even an unexpected value may stop the scan of the other contents
             return new PdfInfo($path, false, title: null);
         }
     }
@@ -87,9 +92,28 @@ class PdfInspector
             return null;
         }
 
-        preg_match('~<dc:title\b[^>]*>.*?<rdf:li\b[^>]*>(.*?)</rdf:li>~s', $metadata, $match);
+        return $this->metadataTitle($metadata);
+    }
 
-        return Text::plain($match[1] ?? '');
+    /**
+     * Reads the first <rdf:li> in <dc:title>. A regular expression could take very long
+     * for manipulated data.
+     */
+    private function metadataTitle(string $metadata): string
+    {
+        $position = 0;
+
+        foreach (['<dc:title', '<rdf:li', '>'] as $token) {
+            if (false === $position = strpos($metadata, $token, $position)) {
+                return '';
+            }
+
+            $position += \strlen($token);
+        }
+
+        $end = strpos($metadata, '</rdf:li>', $position);
+
+        return false === $end ? '' : Text::plain(mb_strcut(substr($metadata, $position, $end - $position), 0, self::MAX_TEXT_LENGTH, 'UTF-8'));
     }
 
     /**
@@ -116,7 +140,7 @@ class PdfInspector
             return '';
         }
 
-        $value = substr($value, 1);
+        $value = substr($value, 1, self::MAX_TEXT_LENGTH);
 
         $value = match (true) {
             str_starts_with($value, "\xFE\xFF") => mb_convert_encoding(substr($value, 2), 'UTF-8', 'UTF-16BE'),

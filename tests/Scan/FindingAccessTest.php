@@ -25,6 +25,25 @@ final class FindingAccessTest extends TestCase
         $this->assertSame($expected ? $findings : [], (new FindingAccess($checker))->filter($findings));
     }
 
+    #[DataProvider('duplicateTitles')]
+    public function testHidesOtherPagesOutsideOfThePageMounts(string $excerpt, string $expected, int $hidden): void
+    {
+        $checker = $this->createStub(AuthorizationCheckerInterface::class);
+        $checker->method('isGranted')->willReturnCallback(static fn (string $attribute, mixed $subject): bool => 'contao_user.pagemounts' !== $attribute || \in_array($subject, [5, 6], true));
+
+        $finding = (new FindingAccess($checker))->filter([['checkId' => 'duplicate_page_title', 'area' => 'article', 'itemTable' => 'tl_page', 'parentId' => 5, 'excerpt' => $excerpt]])[0];
+
+        $this->assertSame([$expected, $hidden], [$finding['excerpt'], $finding['hiddenPages']]);
+    }
+
+    public static function duplicateTitles(): iterable
+    {
+        yield 'visible' => ['Kontakt (ID 6)', 'Kontakt (ID 6)', 0];
+        yield 'hidden' => ['Kontakt (ID 7)', '', 1];
+        yield 'both' => ['A, B (ID 7), Kontakt (ID 6), C (ID 8)', 'Kontakt (ID 6)', 2];
+        yield 'cut off' => ['Kontakt (ID 6), Geheim (I', 'Kontakt (ID 6)', 0];
+    }
+
     public static function permissions(): iterable
     {
         $article = ['contao_user.modules article', 'contao_user.can_edit_articles 5', 'contao_user.pagemounts 5'];

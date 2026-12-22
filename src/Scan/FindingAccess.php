@@ -26,11 +26,33 @@ class FindingAccess
     {
         $granted = [];
 
-        return array_values(array_filter($findings, function (array $finding) use (&$granted): bool {
+        $visible = array_values(array_filter($findings, function (array $finding) use (&$granted): bool {
             $table = 'tl_page' === $finding['itemTable'] ? 'tl_page' : '';
 
             return $granted[$finding['area'].$table][$finding['parentId']] ??= $this->isGranted(Area::from($finding['area']), $table, (int) $finding['parentId']);
         }));
+
+        return array_map(fn (array $finding): array => 'duplicate_page_title' === ($finding['checkId'] ?? '') ? $this->hidePages($finding) : $finding, $visible);
+    }
+
+    /**
+     * The other pages with the same title may be outside of the page mounts.
+     *
+     * @param array<string, mixed> $finding
+     *
+     * @return array<string, mixed>
+     */
+    private function hidePages(array $finding): array
+    {
+        preg_match_all('/(.*?\(ID (\d+)\))(?:, |$)/s', (string) $finding['excerpt'], $matches, PREG_SET_ORDER);
+
+        $visible = array_filter($matches, fn (array $match): bool => $this->authorizationChecker->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_PAGE, (int) $match[2]));
+
+        return [
+            ...$finding,
+            'excerpt' => implode(', ', array_column($visible, 1)),
+            'hiddenPages' => \count($matches) - \count($visible),
+        ];
     }
 
     /**

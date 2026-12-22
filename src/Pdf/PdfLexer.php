@@ -17,6 +17,7 @@ final class PdfLexer
     public function __construct(
         private readonly string $data,
         private int $position = 0,
+        private readonly PdfBudget $budget = new PdfBudget(),
     ) {
     }
 
@@ -57,6 +58,7 @@ final class PdfLexer
             throw new PdfException('Too many nested values.');
         }
 
+        $this->budget->spend(64);
         $this->skipWhitespace();
 
         if ($this->accept('<<')) {
@@ -117,6 +119,7 @@ final class PdfLexer
         $end = \strlen($this->data);
 
         for ($i = $this->position; $i < $end; ++$i) {
+            $this->budget->spend(8);
             $char = $this->data[$i];
 
             if ('\\' === $char) {

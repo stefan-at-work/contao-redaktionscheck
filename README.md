@@ -15,7 +15,7 @@ Der Redaktionscheck ist kostenlos und Open Source.
 
 ## Installation
 
-Voraussetzung ist Contao 5.7 (ab PHP 8.3) oder Contao 6 (ab PHP 8.4).
+Voraussetzung ist Contao 5.7 ab Version 5.7.19 (PHP 8.3) oder Contao 6 ab Version 6.0.9 (PHP 8.4). Ältere Versionen haben bekannte Sicherheitslücken.
 
 **Contao Manager:** Nach `stefan-at-work/contao-redaktionscheck` suchen, installieren und danach die Datenbank aktualisieren.
 
@@ -94,7 +94,7 @@ Farben und Schriftgrößen aus dem CSS werden getrennt davon [an den fertigen Se
 
 ### PDF-Dateien
 
-Geprüft werden PDFs aus den Elementen „Download“ und „Downloads“, aus Anlagen und aus Links auf Dateien der eigenen Website. Gelesen werden nur die Dokumenteigenschaften, nicht der Inhalt. Ob die Struktur sinnvoll ist, muss ein Mensch oder ein Programm wie PAC beurteilen.
+Geprüft werden PDFs aus den Elementen „Download“ und „Downloads“, aus Anlagen und aus Links auf Dateien in der Dateiverwaltung. Dateien, die über einen symbolischen Link außerhalb des Upload-Verzeichnisses liegen, werden nicht geöffnet. Gelesen werden nur die Dokumenteigenschaften, nicht der Inhalt. Ob die Struktur sinnvoll ist, muss ein Mensch oder ein Programm wie PAC beurteilen.
 
 ### Farben
 
@@ -114,6 +114,7 @@ Gemeldet werden Bilder ab etwa drei erkannten Wörtern, damit nicht jedes Logo i
 
 - Gemessen werden höchstens `max_measured_pages` Seiten aus allen Layouts und je ein Beitrag aus jedem Nachrichtenarchiv, Kalender und jeder FAQ-Kategorie. Geschützte Seiten sind nicht dabei.
 - Backend und Website müssen unter derselben Domain laufen.
+- Die Seiten sind beim Messen vom Backend getrennt, ihre Skripte haben dort keinen Zugriff. Inhalte, die ein Skript erst mit Cookies, gespeicherten Daten oder eigenen Anfragen an den Server anzeigt, fehlen deshalb in der Messung.
 - Bei Text auf Bildern oder Verläufen lässt sich der Kontrast nicht sicher berechnen. Solche Stellen werden nur gezählt.
 - Statistik-Skripte der Website können die geöffneten Seiten als Besuche zählen.
 

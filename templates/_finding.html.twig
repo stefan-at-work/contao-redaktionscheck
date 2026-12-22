@@ -7,6 +7,9 @@
         {% if finding.excerpt %}
             <code>{{ finding.excerpt|length > 160 ? finding.excerpt|slice(0, 159) ~ '…' : finding.excerpt }}</code>
         {% endif %}
+        {% if finding.hiddenPages|default %}
+            <p class="rc-muted">{{ 'list.hidden_pages'|trans({'%count%': finding.hiddenPages}) }}</p>
+        {% endif %}
         <p>
             {{ ('check.' ~ finding.checkId ~ '.help')|trans }}
             {% if finding.file %}{{ (finding.fileOnly ? 'hint.file_only' : 'hint.file')|trans }}{% endif %}

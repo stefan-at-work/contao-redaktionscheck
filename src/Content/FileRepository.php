@@ -20,7 +20,7 @@ class FileRepository
 
     public function __construct(
         private readonly Connection $connection,
-        private readonly string $projectDir,
+        private readonly UploadDirectory $uploads,
     ) {
     }
 
@@ -126,9 +126,9 @@ class FileRepository
     public function read(string|null $uuid): string
     {
         $file = $this->find($uuid);
-        $path = $file ? $this->projectDir.'/'.$file['path'] : null;
+        $path = $file ? $this->uploads->resolve($file['path']) : null;
 
-        return $path && is_file($path) ? (string) file_get_contents($path) : '';
+        return null !== $path ? (string) file_get_contents($path) : '';
     }
 
     /**

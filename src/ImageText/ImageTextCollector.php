@@ -6,6 +6,7 @@ namespace StefanAtWork\RedaktionscheckBundle\ImageText;
 
 use StefanAtWork\RedaktionscheckBundle\Content\FileRepository;
 use StefanAtWork\RedaktionscheckBundle\Content\Subject;
+use StefanAtWork\RedaktionscheckBundle\Content\UploadDirectory;
 
 /**
  * Adds the texts that have been recognised in the images and registers new images.
@@ -27,7 +28,7 @@ class ImageTextCollector
     public function __construct(
         private readonly ImageTextRepository $repository,
         private readonly FileRepository $files,
-        private readonly string $projectDir,
+        private readonly UploadDirectory $uploads,
     ) {
     }
 
@@ -67,12 +68,12 @@ class ImageTextCollector
 
     private function hash(string $path): string|null
     {
-        if (!\in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::EXTENSIONS, true) || str_contains($path, '..')) {
+        if (!\in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::EXTENSIONS, true)) {
             return null;
         }
 
-        $file = $this->projectDir.'/'.$path;
-        $hash = is_file($file) ? sha1_file($file) : false;
+        $file = $this->uploads->resolve($path);
+        $hash = null !== $file ? sha1_file($file) : false;
 
         return $hash ? sha1($path.'|'.$hash) : null;
     }

@@ -6,6 +6,7 @@ namespace StefanAtWork\RedaktionscheckBundle\Controller;
 
 use Contao\CoreBundle\Controller\Backend\AbstractBackendController;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use StefanAtWork\RedaktionscheckBundle\Content\UploadDirectory;
 use StefanAtWork\RedaktionscheckBundle\ImageText\ImageTextRepository;
 use StefanAtWork\RedaktionscheckBundle\RedaktionscheckBundle;
 use StefanAtWork\RedaktionscheckBundle\Scan\FindingAccess;
@@ -28,7 +29,7 @@ final class ImageTextController extends AbstractBackendController
         private readonly FindingAccess $access,
         private readonly Scanner $scanner,
         private readonly TranslatorInterface $translator,
-        private readonly string $projectDir,
+        private readonly UploadDirectory $uploads,
     ) {
     }
 
@@ -48,11 +49,7 @@ final class ImageTextController extends AbstractBackendController
     public function image(string $hash): Response
     {
         // Images may be outside of the public folders
-        $path = $this->projectDir.'/'.($this->findPending()[$hash] ?? throw $this->createNotFoundException());
-
-        if (!is_file($path)) {
-            throw $this->createNotFoundException();
-        }
+        $path = $this->uploads->resolve($this->findPending()[$hash] ?? '') ?? throw $this->createNotFoundException();
 
         return new BinaryFileResponse($path, headers: ['X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'"], public: false);
     }

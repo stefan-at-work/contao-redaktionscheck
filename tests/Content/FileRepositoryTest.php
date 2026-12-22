@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use StefanAtWork\RedaktionscheckBundle\Content\FileRepository;
+use StefanAtWork\RedaktionscheckBundle\Content\UploadDirectory;
 
 final class FileRepositoryTest extends TestCase
 {
@@ -17,7 +18,7 @@ final class FileRepositoryTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAssociative')->willReturn(['uuid' => 'x', 'path' => 'files/tag.pdf', 'type' => 'file', 'extension' => 'pdf', 'meta' => null]);
 
-        $this->assertSame($expected, (new FileRepository($connection, '/'))->findLinkedPath($href));
+        $this->assertSame($expected, (new FileRepository($connection, new UploadDirectory('/', 'files')))->findLinkedPath($href));
     }
 
     public static function links(): iterable
