@@ -4,8 +4,6 @@
     aria-labelledby="rc-images-title"
     data-rc-images
     {{- autostart ? ' data-autostart' }}
-    data-url="{{ path('redaktionscheck_images_pending') }}"
-    data-ocr="{{ asset('bundles/redaktionscheck/ocr/tesseract.min.js') }}"
     data-token="{{ contao.request_token }}"
     data-text-progress="{{ 'images.progress'|trans }}"
     data-text-saving="{{ 'images.saving'|trans }}"

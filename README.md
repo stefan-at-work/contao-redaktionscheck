@@ -98,7 +98,7 @@ Geprüft werden Fehler, die bei der Pflege der Inhalte entstehen, nicht Fehler i
 - PDF, das sich nicht auslesen lässt
 - Bild, das Text enthält (siehe [Text in Bildern](#text-in-bildern))
 
-Farben und Schriftgrößen aus dem CSS werden getrennt davon [an den fertigen Seiten gemessen](#gestaltung-der-fertigen-seiten). Nicht geprüft werden eigene Felder anderer Erweiterungen, die keine Schnittstelle zum Redaktionscheck haben (siehe [Eigene Inhaltselemente](#eigene-inhaltselemente)). Auch ohne Funde kann eine Website gegen WCAG 2.2 verstoßen.
+Farben und Schriftgrößen aus dem CSS werden getrennt davon [an den fertigen Seiten gemessen](#gestaltung-der-fertigen-seiten). Nicht geprüft werden eigene Felder anderer Erweiterungen, die keine Schnittstelle zum Redaktionscheck haben (siehe [Eigene Inhaltselemente](#eigene-inhaltselemente)). Je Inhaltselement und Prüfung erscheinen höchstens 100 Funde auf einmal, weitere nach der nächsten Prüfung. Auch ohne Funde kann eine Website gegen WCAG 2.2 verstoßen.
 
 ### PDF-Dateien
 
@@ -120,7 +120,7 @@ Gemeldet werden Bilder ab etwa drei erkannten Wörtern, damit nicht jedes Logo i
 
 ![Messung der fertigen Seiten: Kontrastwerte mit Farben, zu kleine Schrift und die betroffenen Seiten](docs/images/gestaltung.png)
 
-- Gemessen werden höchstens `max_measured_pages` Seiten aus allen Layouts und je ein Beitrag aus jedem Nachrichtenarchiv, Kalender und jeder FAQ-Kategorie. Geschützte Seiten sind nicht dabei.
+- Gemessen werden höchstens `max_measured_pages` Seiten aus allen Layouts und je ein Beitrag aus jedem Nachrichtenarchiv, Kalender und jeder FAQ-Kategorie. Geschützte Seiten sind nicht dabei, und die Seiten werden so geladen, wie sie ein Besucher ohne Anmeldung sieht.
 - Backend und Website müssen unter derselben Domain laufen.
 - Die Seiten sind beim Messen vom Backend getrennt, ihre Skripte haben dort keinen Zugriff. Inhalte, die ein Skript erst mit Cookies, gespeicherten Daten oder eigenen Anfragen an den Server anzeigt, fehlen deshalb in der Messung.
 - Bei Text auf Bildern oder Verläufen lässt sich der Kontrast nicht sicher berechnen. Solche Stellen werden nur gezählt.
@@ -185,4 +185,11 @@ vendor/bin/phpunit
 
 [LGPL-3.0-or-later](LICENSE)
 
-Mitgeliefert werden [axe-core](https://github.com/dequelabs/axe-core) (MPL-2.0, `public/axe`) und [Tesseract.js](https://github.com/naptha/tesseract.js) mit deutschen Sprachdaten (Apache-2.0, `public/ocr`).
+Mitgeliefert werden diese Bibliotheken, unverändert aus den npm-Paketen (bis auf den entfernten Verweis auf die Source-Map):
+
+| Bibliothek | Version | Lizenz | Ordner |
+| --- | --- | --- | --- |
+| [axe-core](https://www.npmjs.com/package/axe-core) | 4.14.1 | MPL-2.0 | `public/axe` |
+| [tesseract.js](https://www.npmjs.com/package/tesseract.js) | 7.0.0 | Apache-2.0 | `public/ocr` |
+| [tesseract.js-core](https://www.npmjs.com/package/tesseract.js-core) (`simd-lstm`) | 7.0.0 | Apache-2.0 | `public/ocr` |
+| [@tesseract.js-data/deu](https://www.npmjs.com/package/@tesseract.js-data/deu) (`4.0.0_best_int`) | 1.0.0 | Apache-2.0 | `public/ocr` |

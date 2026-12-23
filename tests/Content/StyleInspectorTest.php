@@ -102,6 +102,8 @@ final class StyleInspectorTest extends TestCase
         yield 'shorthand' => ['<p style="font: italic 10px/1.5 Arial">A</p>', ['A (10px)']];
         yield 'old markup' => ['<font size="1">A</font><font size="2">B</font>', ['A (size=1)']];
         yield 'unknown' => ['<p style="font-size:calc(1px + 1vw)">A</p><p style="font-size:0">B</p>', []];
+        yield 'address in the style' => ['<p style="background:url(data:image/png;base64,AA==);font-size:10px">A</p>', ['A (10px)']];
+        yield 'same formatting' => ['<div style="font-size:10px"><p>A</p><p>B</p></div><p style="font-size:10px">C</p>', ['A B (10px)', 'C (10px)']];
         yield 'superscript' => ['<p>A<sup style="font-size:9px">1</sup></p>', []];
     }
 

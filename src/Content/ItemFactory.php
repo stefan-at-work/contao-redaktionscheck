@@ -24,7 +24,7 @@ class ItemFactory
         private readonly ElementReaders $elementReaders,
         private readonly PdfInspector $pdfs,
     ) {
-        $this->markdown = new GithubFlavoredMarkdownConverter();
+        $this->markdown = new GithubFlavoredMarkdownConverter(['max_nesting_level' => 100]);
     }
 
     /**
@@ -203,7 +203,7 @@ class ItemFactory
             $item->contentFile = $this->files->find($row['singleSRC'] ?? null)['path'] ?? '';
         }
 
-        $item->addHtml($this->htmlParser->parse($this->markdown->convert($source)->getContent()));
+        $item->addHtml($this->htmlParser->parse($this->markdown->convert(mb_scrub($source, 'UTF-8'))->getContent()));
     }
 
     /**
@@ -318,7 +318,7 @@ class ItemFactory
             if ('' === Text::plain((string) ($option['label'] ?? ''))) {
                 $item->unlabelledFields[] = trim($name.' '.Text::plain((string) ($option['value'] ?? '')));
             } else {
-                $item->label = $item->label === $name ? Text::excerpt(Text::plain($option['label']), 60) : $item->label;
+                $item->label = $item->label === $name ? Text::excerpt(Text::plain((string) $option['label']), 60) : $item->label;
             }
         }
 

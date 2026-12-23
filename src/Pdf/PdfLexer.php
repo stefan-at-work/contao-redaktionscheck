@@ -11,6 +11,10 @@ namespace StefanAtWork\RedaktionscheckBundle\Pdf;
 final class PdfLexer
 {
     private const MAX_DEPTH = 50;
+
+    /** A list or dictionary needs much more memory than its few bytes in the file */
+    private const CONTAINER_COSTS = 512;
+
     private const WHITESPACE = "\0\t\n\f\r ";
     private const DELIMITERS = "\0\t\n\f\r ()<>[]{}/%";
 
@@ -76,6 +80,8 @@ final class PdfLexer
 
     private function dictionary(int $depth): array
     {
+        $this->budget->spend(self::CONTAINER_COSTS);
+
         $values = [];
 
         while (!$this->accept('>>')) {
@@ -93,6 +99,8 @@ final class PdfLexer
 
     private function list(int $depth): array
     {
+        $this->budget->spend(self::CONTAINER_COSTS);
+
         ++$this->position;
         $values = [];
 
@@ -106,6 +114,7 @@ final class PdfLexer
     private function name(): string
     {
         $length = strcspn($this->data, self::DELIMITERS, $this->position + 1);
+        $this->budget->spend($length);
         $name = substr($this->data, $this->position, $length + 1);
         $this->position += $length + 1;
 
@@ -171,6 +180,7 @@ final class PdfLexer
     private function hexString(): string
     {
         $end = strpos($this->data, '>', $this->position) ?: throw new PdfException('Unexpected end of data.');
+        $this->budget->spend($end - $this->position);
         $hex = (string) preg_replace('/[^0-9a-f]/i', '', substr($this->data, $this->position + 1, $end - $this->position - 1));
         $this->position = $end + 1;
 
@@ -186,6 +196,7 @@ final class PdfLexer
         }
 
         $length = strcspn($this->data, self::DELIMITERS, $this->position);
+        $this->budget->spend($length);
         $token = substr($this->data, $this->position, $length);
         $this->position += $length;
 
@@ -201,6 +212,8 @@ final class PdfLexer
 
     private function skipWhitespace(): void
     {
+        $start = $this->position;
+
         do {
             $this->position += strspn($this->data, self::WHITESPACE, $this->position);
 
@@ -208,5 +221,7 @@ final class PdfLexer
                 $this->position += strcspn($this->data, "\r\n", $this->position);
             }
         } while ($comment);
+
+        $this->budget->spend($this->position - $start);
     }
 }

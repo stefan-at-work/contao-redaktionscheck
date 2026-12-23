@@ -20,6 +20,9 @@ final class StyleInspector
 
     private readonly Color $background;
 
+    /** Numbers the elements to tell their formatting apart */
+    private int $elements = 0;
+
     public function __construct(
         string $backgroundColor = '#ffffff',
         private readonly int $minFontSize = 12,
@@ -29,6 +32,7 @@ final class StyleInspector
 
     public function inspect(\DOMNode $root, ParsedHtml $result): void
     {
+        $this->elements = 0;
         $findings = ['lowContrast' => [], 'smallText' => []];
 
         $this->walk($root, [
@@ -114,7 +118,7 @@ final class StyleInspector
             return null;
         }
 
-        $source = $element->getNodePath() ?? '';
+        $source = ++$this->elements.'|';
 
         if (\in_array($element->nodeName, ['h1', 'h2'], true)) {
             $style['mainHeading'] = true;
@@ -216,7 +220,9 @@ final class StyleInspector
         $declarations = [];
 
         // Do not split addresses like "url(data:image/png;base64,…)"
-        foreach (preg_split('/;(?![^(]*\))/', $css) as $declaration) {
+        preg_match_all('/(?:[^;(]++|\([^)]*+\)?+)++/', $css, $matches);
+
+        foreach ($matches[0] ?? [] as $declaration) {
             if (2 === \count($parts = explode(':', $declaration, 2))) {
                 $declarations[strtolower(trim($parts[0]))] = strtolower(trim(str_ireplace('!important', '', $parts[1])));
             }

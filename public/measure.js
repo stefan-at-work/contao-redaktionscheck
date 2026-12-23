@@ -18,14 +18,48 @@
     const MEASURE_TIMEOUT = 60000;
     const MAX_FINDINGS = 1000;
 
+    // Addresses are never taken from the attributes of an element, because other pages of the
+    // back end can show HTML that somebody else has written
+    const SCRIPT = document.currentScript.src;
+
+    /**
+     * Returns the section and the address of its route, but only in the dashboard.
+     */
+    const findSection = (id) => {
+        const section = document.querySelector(`.redaktionscheck > #${id}`);
+        const dashboard = location.pathname.replace(/\/$/, '');
+
+        return section && dashboard.endsWith('/redaktionscheck') ? { section, dashboard } : null;
+    };
+
+    /**
+     * Loads the page like a visitor who is not logged in. The cookies are only sent if the
+     * whole website has a password, because the browser adds it in the same way.
+     */
+    const fetchPage = async (url) => {
+        const options = { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(LOAD_TIMEOUT) };
+        const response = await fetch(url, { ...options, credentials: 'omit' });
+
+        return 401 === response.status && /^(?:basic|digest)\b/i.test(response.headers.get('WWW-Authenticate') ?? '')
+            ? fetch(url, { ...options, credentials: 'same-origin' })
+            : response;
+    };
+
+    const isPublic = (url, dashboard) => {
+        const { origin, pathname } = new URL(url, location.href);
+        const backend = dashboard.replace(/\/redaktionscheck$/, '');
+
+        return origin === location.origin && pathname !== backend && !pathname.startsWith(`${backend}/`);
+    };
+
     /**
      * Prepares the page so that it can be shown in a frame without its own address.
      */
-    const loadPage = async (url, scripts) => {
-        const response = await fetch(url, { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(LOAD_TIMEOUT) });
+    const loadPage = async (url, dashboard) => {
+        const response = await fetchPage(url);
 
         // Do not measure error pages or other websites
-        if (!response.ok || new URL(response.url).origin !== location.origin || !response.headers.get('Content-Type')?.includes('html')) {
+        if (!response.ok || !isPublic(response.url, dashboard) || !response.headers.get('Content-Type')?.includes('html')) {
             throw new Error('The page cannot be loaded.');
         }
 
@@ -35,8 +69,8 @@
 
         head.append(Object.assign(document.createElement('base'), { href: new URL(base, response.url).href }));
 
-        for (const script of scripts) {
-            head.append(Object.assign(document.createElement('script'), { src: new URL(script, location.href).href }));
+        for (const script of ['axe/axe.min.js', 'measure-page.js']) {
+            head.append(Object.assign(document.createElement('script'), { src: new URL(script, SCRIPT).href }));
         }
 
         // The browser adds these elements to the head of the page
@@ -87,11 +121,13 @@
             }
         };
 
+        // The frame has no origin that could be named here. The message contains no secrets, and only
+        // the port that comes with it can answer.
         frame.contentWindow.postMessage({ redaktionscheck: true, minimum }, '*', [port2]);
     });
 
     const measurePage = async ({ url }, options) => {
-        const frame = await loadFrame(await loadPage(url, options.scripts), options.container);
+        const frame = await loadFrame(await loadPage(url, options.dashboard), options.container);
 
         try {
             const result = { unclear: 0, findings: [] };
@@ -112,12 +148,13 @@
         }
     };
 
-    const measure = async (section) => {
+    const measure = async ({ section, dashboard }) => {
         const status = section.querySelector('[data-rc-status]');
         const start = section.querySelector('[data-rc-measure]');
         const cancel = section.querySelector('[data-rc-cancel]');
         const container = document.createElement('div');
-        const { url, axe, script, token, minimum, textProgress, textSaving, textError, textNone } = section.dataset;
+        const url = `${dashboard}/measurement`;
+        const { token, minimum, textProgress, textSaving, textError, textNone } = section.dataset;
 
         const previous = status.textContent;
         const groups = new Map();
@@ -155,11 +192,11 @@
                     const target = new URL(page.url, location.href);
 
                     try {
-                        if (target.origin !== location.origin) {
+                        if (!isPublic(target, dashboard)) {
                             throw new Error('The page has another address.');
                         }
 
-                        const result = await measurePage(page, { container, scripts: [axe, script], minimum: parseInt(minimum, 10) });
+                        const result = await measurePage(page, { container, dashboard, minimum: parseInt(minimum, 10) });
                         ++measured;
                         unclear += result.unclear;
 
@@ -235,9 +272,10 @@
 
     document.addEventListener('click', (event) => {
         const button = event.target.closest?.('[data-rc-measure]');
+        const found = button && findSection('rc-design');
 
-        if (button) {
-            measure(button.closest('[data-rc-design]'));
+        if (found?.section.contains(button)) {
+            measure(found);
         }
     });
 })();

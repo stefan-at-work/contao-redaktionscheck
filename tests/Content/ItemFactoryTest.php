@@ -185,6 +185,7 @@ final class ItemFactoryTest extends TestCase
         yield 'group without label' => [['type' => 'radio', 'options' => $options('Ja', 'Nein')], ['unlabelledGroups' => ['feld']]];
         yield 'group with label' => [['type' => 'radio', 'label' => 'Kommen Sie?', 'options' => $options('Ja', 'Nein')], []];
         yield 'group in a fieldset' => [['type' => 'radio', 'options' => $options('Ja', 'Nein')], [], 'Kommen Sie?'];
+        yield 'numeric label' => [['type' => 'checkbox', 'options' => serialize([['value' => 'x', 'label' => 5]])], []];
         yield 'option without label' => [['type' => 'checkbox', 'options' => $options('')], ['unlabelledFields' => ['feld x']]];
     }
 
@@ -206,6 +207,12 @@ final class ItemFactoryTest extends TestCase
     {
         $this->assertSame('a.jpg', $this->create(['type' => 'markdown', 'markdownSource' => 'sourceFile', 'singleSRC' => 'uuid'])->contentFile);
         $this->assertSame('', $this->create(['type' => 'markdown', 'markdownSource' => 'sourceText', 'code' => 'A'])->contentFile);
+    }
+
+    public function testReadsUnusualMarkdown(): void
+    {
+        $this->assertCount(1, $this->create(['type' => 'markdown', 'code' => "## \xE4\xFF\n"])->headings);
+        $this->assertCount(1, $this->create(['type' => 'markdown', 'code' => "## A\n\n".str_repeat('> ', 20000).'B'])->headings);
     }
 
     private function createFactory(array $meta = [], ElementReaderInterface ...$readers): ItemFactory

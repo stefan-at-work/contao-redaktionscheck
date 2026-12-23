@@ -112,6 +112,7 @@ final class PdfInspectorTest extends TestCase
         yield 'names as widths' => [self::withReferenceStream('/W [/A /B /C]', 'abcd')];
         yield 'large object numbers' => [self::withReferenceStream('/W [1 2 1] /Index [9223372036854775807 2]', 'abcdabcd')];
         yield 'too many values' => ["%PDF-1.4\n1 0 obj\n[".str_repeat('0 ', 4000000)."]\nendobj\nstartxref\n9\n%%EOF"];
+        yield 'too many lists' => ["%PDF-1.4\n1 0 obj\n[".str_repeat('[1]', 680000)."]\nendobj\nstartxref\n9\n%%EOF"];
         yield 'negative position' => ["%PDF-1.4\nxref\n0 1\n0000000000 65535 f \ntrailer\n<< /Root 1 0 R /Prev -5 >>\nstartxref\n9\n%%EOF"];
 
         $sections = '';
@@ -134,6 +135,22 @@ final class PdfInspectorTest extends TestCase
         $pdf = self::withTable([1 => '<< /Type /Catalog /Metadata 5 0 R >>', 2 => '<< >>', 5 => ['<< /Type /Metadata', str_repeat('<dc:title>', 500000)]]);
 
         $this->assertSame('', $this->inspect($pdf)?->title);
+    }
+
+    public function testReplacesInvalidCharactersInTheMetadata(): void
+    {
+        $pdf = self::withTable([1 => '<< /Type /Catalog /Metadata 5 0 R >>', 2 => '<< >>', 5 => ['<< /Type /Metadata', "<dc:title><rdf:li>Preis\xE4 A</rdf:li></dc:title>"]]);
+
+        $this->assertSame('Preis? A', $this->inspect($pdf)?->title);
+    }
+
+    public function testNamesThePathThatIsLinked(): void
+    {
+        file_put_contents($this->directory.'/files/a.pdf', self::withTable([1 => '<< /Type /Catalog >>', 2 => '<< /Title (A) >>']));
+        $inspector = new PdfInspector(new UploadDirectory($this->directory, 'files'));
+
+        $this->assertSame('files/a.pdf', $inspector->inspect('files/a.pdf')?->path);
+        $this->assertEquals(new PdfInfo('files/./a.pdf', title: 'A'), $inspector->inspect('files/./a.pdf'));
     }
 
     public function testIgnoresMissingFiles(): void

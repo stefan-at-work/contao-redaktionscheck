@@ -23,7 +23,13 @@ final class ScanCommand extends Command
     {
         $result = $this->scanner->scan();
 
-        (new SymfonyStyle($input, $output))->success(\sprintf('%d findings in %d records on %d pages, news, events, FAQs and forms.', $result->findings, $result->items, $result->subjects));
+        $io = new SymfonyStyle($input, $output);
+
+        if ($result->skipped) {
+            $io->warning(\sprintf('%d records could not be checked completely, see the system log.', $result->skipped));
+        }
+
+        $io->success(\sprintf('%d findings in %d records on %d pages, news, events, FAQs and forms.', $result->findings, $result->items, $result->subjects));
 
         return Command::SUCCESS;
     }

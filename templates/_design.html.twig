@@ -5,9 +5,6 @@
     class="rc-panel"
     aria-labelledby="rc-design-title"
     data-rc-design
-    data-url="{{ path('redaktionscheck_measurement_pages') }}"
-    data-axe="{{ asset('bundles/redaktionscheck/axe/axe.min.js') }}"
-    data-script="{{ asset('bundles/redaktionscheck/measure-page.js') }}"
     data-token="{{ contao.request_token }}"
     data-minimum="{{ min_font_size }}"
     data-text-progress="{{ 'design.progress'|trans }}"
@@ -74,7 +71,7 @@
                                 <td>
                                     <ul class="rc-pages">
                                         {% for page in finding.pages|slice(0, 3) %}
-                                            <li><a href="{{ page.url }}" target="_blank" rel="noopener">{{ page.title }}</a></li>
+                                            <li><a href="{{ page.url }}" target="_blank" rel="noopener noreferrer">{{ page.title }}</a></li>
                                         {% endfor %}
                                         {% if finding.pages|length > 3 %}
                                             <li>{{ 'design.more'|trans({'%count%': finding.pages|length - 3}) }}</li>

@@ -106,6 +106,31 @@ final class HtmlParserTest extends TestCase
         yield 'real list' => ['<ul><li>Eins</li><li>Zwei</li></ul>', []];
     }
 
+    #[DataProvider('longContents')]
+    public function testReadsLongContentsQuickly(string $html): void
+    {
+        $start = hrtime(true);
+        $this->parse($html);
+
+        // This used to take several seconds
+        $this->assertLessThan(1.5, (hrtime(true) - $start) / 1e9);
+    }
+
+    public static function longContents(): iterable
+    {
+        yield 'images in a link' => ['<a href="a">'.str_repeat('<img src="a">', 5000).'</a>'];
+        yield 'semicolons' => ['<p style="'.str_repeat(';a', 50000).'">A</p>'];
+        yield 'open parentheses' => ['<p style="'.str_repeat('a(;', 50000).'">A</p>'];
+        yield 'paragraphs' => [str_repeat('<p><b>A</b></p>', 20000)];
+    }
+
+    public function testNamesEachLinkOfAnImage(): void
+    {
+        $images = $this->parse('<a href="a">A<img src="1"><img src="2"></a><a href="b"><img src="3"></a><img src="4"><a href="b"><img src="5"></a>')->images;
+
+        $this->assertSame([false, false, true, false, true], array_column($images, 'linked'));
+    }
+
     private function parse(string $html): ParsedHtml
     {
         return (new HtmlParser())->parse($html);

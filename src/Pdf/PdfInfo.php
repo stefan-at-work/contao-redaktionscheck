@@ -19,4 +19,9 @@ final readonly class PdfInfo
         public string $language = '',
     ) {
     }
+
+    public function withPath(string $path): self
+    {
+        return $path === $this->path ? $this : new self($path, $this->readable, $this->tagged, $this->title, $this->language);
+    }
 }

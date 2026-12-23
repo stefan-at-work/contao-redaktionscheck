@@ -21,6 +21,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  */
 class PageList
 {
+    private const MAX_DETAILS = 10;
+
     /** Tables with detail pages: parent table and model */
     private const DETAILS = [
         'tl_news' => ['tl_news_archive', NewsModel::class],
@@ -43,16 +45,17 @@ class PageList
     {
         $this->framework->initialize();
 
-        $layouts = $this->groupByLayout();
-        $pages = $this->findDetailPages();
+        $rows = $this->loadPages();
+        $layouts = $this->groupByLayout($rows);
+        $pages = $this->findDetailPages($rows);
         $count = array_sum(array_map(count(...), $layouts));
         $total = $count + \count($pages);
 
         // Take one page of each layout in turn, so that every layout is included
         for ($i = 0; $i < $count && \count($pages) < $this->limit; ++$i) {
-            foreach ($layouts as $rows) {
-                if (isset($rows[$i]) && \count($pages) < $this->limit) {
-                    $pages[] = $this->createEntry(PageModel::class, $rows[$i]['id'], $rows[$i]['title']);
+            foreach ($layouts as $entries) {
+                if (isset($entries[$i]) && \count($pages) < $this->limit) {
+                    $pages[] = $this->createEntry(PageModel::class, $entries[$i]['id'], $entries[$i]['title']);
                 }
             }
         }
@@ -61,9 +64,9 @@ class PageList
     }
 
     /**
-     * @return array<int, list<array{id: int, title: string}>>
+     * @return array<int, array<string, mixed>>
      */
-    private function groupByLayout(): array
+    private function loadPages(): array
     {
         $pages = [];
 
@@ -71,28 +74,69 @@ class PageList
             $pages[(int) $row['id']] = $row;
         }
 
+        return $pages;
+    }
+
+    /**
+     * Whether everybody can open the page.
+     *
+     * @param array<int, array<string, mixed>> $pages
+     */
+    private function isPublic(int $id, array $pages): bool
+    {
+        if (!isset($pages[$id]) || !$this->isPublished($pages[$id])) {
+            return false;
+        }
+
+        foreach ($this->trail($id, $pages) as $page) {
+            if ($page['protected'] || 'root' === $page['type'] && !$this->isPublished($page)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $pages
+     *
+     * @return array<int, array<string, mixed>> The page and its parents up to the root page
+     */
+    private function trail(int $id, array $pages): array
+    {
+        $trail = [];
+
+        while (isset($pages[$id]) && !isset($trail[$id])) {
+            $trail[$id] = $pages[$id];
+
+            if ('root' === $pages[$id]['type']) {
+                break;
+            }
+
+            $id = (int) $pages[$id]['pid'];
+        }
+
+        return $trail;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $pages
+     *
+     * @return array<int, list<array{id: int, title: string}>>
+     */
+    private function groupByLayout(array $pages): array
+    {
         $layouts = [];
 
         foreach ($pages as $id => $page) {
-            if ('regular' !== $page['type'] || $page['requireItem'] || !$this->isPublished($page)) {
+            if ('regular' !== $page['type'] || $page['requireItem'] || !$this->isPublic($id, $pages)) {
                 continue;
             }
 
             $layout = $page['includeLayout'] ? (int) $page['layout'] : 0;
-            $parent = $page;
 
-            for ($i = 0; $i < 100 && $parent; ++$i) {
-                if ($parent['protected'] || ('root' === $parent['type'] && !$this->isPublished($parent))) {
-                    continue 2;
-                }
-
-                if ('root' === $parent['type']) {
-                    break;
-                }
-
-                $parent = $pages[(int) $parent['pid']] ?? null;
-
-                if (!$layout && $parent && $parent['includeLayout']) {
+            foreach (\array_slice($this->trail($id, $pages), 1) as $parent) {
+                if (!$layout && $parent['includeLayout']) {
                     $layout = (int) $parent['subpageLayout'] ?: (int) $parent['layout'];
                 }
             }
@@ -106,10 +150,13 @@ class PageList
     /**
      * Adds one detail page of each news archive, calendar and FAQ category.
      *
+     * @param array<int, array<string, mixed>> $allPages
+     *
      * @return list<array{title: string, url: string}|null>
      */
-    private function findDetailPages(): array
+    private function findDetailPages(array $allPages): array
     {
+        $now = time();
         $pages = [];
 
         foreach (self::DETAILS as $table => [$parentTable, $model]) {
@@ -118,11 +165,14 @@ class PageList
             }
 
             $protected = 'tl_faq' === $table ? '' : ' AND p.protected = 0';
-            $source = 'tl_faq' === $table ? '' : " AND t.source = 'default'";
+            $visible = 'tl_faq' === $table ? '' : " AND t.source = 'default' AND (t.start = '' OR t.start <= $now) AND (t.stop = '' OR t.stop > $now)";
 
-            $rows = $this->connection->fetchAllAssociative("SELECT MAX(t.id) AS id, p.title FROM $table t JOIN $parentTable p ON p.id = t.pid WHERE t.published = 1 AND p.jumpTo > 0$protected$source GROUP BY p.id, p.title ORDER BY p.id LIMIT 10");
+            $rows = $this->connection->fetchAllAssociative("SELECT MAX(t.id) AS id, p.title, p.jumpTo FROM $table t JOIN $parentTable p ON p.id = t.pid WHERE t.published = 1 AND p.jumpTo > 0$protected$visible GROUP BY p.id, p.title, p.jumpTo ORDER BY p.id");
 
-            foreach ($rows as $row) {
+            // The page that shows the details can be protected although the archive is not
+            $rows = array_filter($rows, fn (array $row): bool => $this->isPublic((int) $row['jumpTo'], $allPages));
+
+            foreach (\array_slice($rows, 0, self::MAX_DETAILS) as $row) {
                 $pages[] = $this->createEntry($model, (int) $row['id'], Text::plain($row['title']));
             }
         }

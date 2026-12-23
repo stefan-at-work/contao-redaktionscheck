@@ -15,6 +15,8 @@ class FileRepository
     private const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'heic', 'jxl', 'svg', 'svgz'];
     private const VIDEO_EXTENSIONS = ['mp4', 'm4v', 'mov', 'webm', 'ogv', 'wmv', 'avi'];
 
+    private const MAX_READ_LENGTH = 2 * 1024 * 1024;
+
     /** @var array<string, File|null> */
     private array $files = [];
 
@@ -123,12 +125,15 @@ class FileRepository
         return false;
     }
 
+    /**
+     * Returns the beginning of a text file.
+     */
     public function read(string|null $uuid): string
     {
         $file = $this->find($uuid);
         $path = $file ? $this->uploads->resolve($file['path']) : null;
 
-        return null !== $path ? (string) file_get_contents($path) : '';
+        return null !== $path ? (string) file_get_contents($path, length: self::MAX_READ_LENGTH) : '';
     }
 
     /**
@@ -172,9 +177,9 @@ class FileRepository
 
     private function toBinary(string|null $uuid): string|null
     {
-        return match (\strlen((string) $uuid)) {
-            16 => $uuid,
-            36 => StringUtil::uuidToBin($uuid),
+        return match (true) {
+            16 === \strlen((string) $uuid) => $uuid,
+            1 === preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/Di', (string) $uuid) => StringUtil::uuidToBin($uuid),
             default => null,
         };
     }

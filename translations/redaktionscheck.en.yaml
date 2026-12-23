@@ -55,6 +55,7 @@ check.missing_pdf_language.help: 'Set the language in the source file, export th
 check.unreadable_pdf.title: 'PDF cannot be checked'
 check.unreadable_pdf.help: 'The file is damaged, encrypted or has an unusual structure. Please check it manually, for example with the free PAC (PDF Accessibility Checker).'
 message.scanned: 'The check is complete. %items% records have been checked.'
+message.skipped: 'Failed checks: %count%. The system log says which records are affected.'
 message.confirmed: 'The finding is confirmed and no longer counted as open.'
 message.reopened: 'The finding is open again.'
 check.image_of_text.title: 'Image of text'

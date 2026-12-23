@@ -14,7 +14,7 @@ class PdfInspector
 {
     private const MAX_TEXT_LENGTH = 4096;
 
-    /** @var array<string, PdfInfo|null> */
+    /** @var array<string, PdfInfo> By absolute path, because the same file can be linked in different ways */
     private array $cache = [];
 
     public function __construct(private readonly UploadDirectory $uploads)
@@ -28,12 +28,11 @@ class PdfInspector
      */
     public function inspect(string $path): PdfInfo|null
     {
-        if (!\array_key_exists($path, $this->cache)) {
-            $file = $this->uploads->resolve($path);
-            $this->cache[$path] = null !== $file ? $this->read($path, $file) : null;
+        if (null === $file = $this->uploads->resolve($path)) {
+            return null;
         }
 
-        return $this->cache[$path];
+        return ($this->cache[$file] ??= $this->read($path, $file))->withPath($path);
     }
 
     public function reset(): void
@@ -113,7 +112,7 @@ class PdfInspector
 
         $end = strpos($metadata, '</rdf:li>', $position);
 
-        return false === $end ? '' : Text::plain(mb_strcut(substr($metadata, $position, $end - $position), 0, self::MAX_TEXT_LENGTH, 'UTF-8'));
+        return false === $end ? '' : Text::plain(mb_scrub(substr($metadata, $position, min($end - $position, self::MAX_TEXT_LENGTH)), 'UTF-8'));
     }
 
     /**

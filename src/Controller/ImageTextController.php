@@ -7,6 +7,7 @@ namespace StefanAtWork\RedaktionscheckBundle\Controller;
 use Contao\CoreBundle\Controller\AbstractController;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use StefanAtWork\RedaktionscheckBundle\Content\UploadDirectory;
+use StefanAtWork\RedaktionscheckBundle\ImageText\ImageTextCollector;
 use StefanAtWork\RedaktionscheckBundle\ImageText\ImageTextRepository;
 use StefanAtWork\RedaktionscheckBundle\RedaktionscheckBundle;
 use StefanAtWork\RedaktionscheckBundle\Scan\FindingAccess;
@@ -15,6 +16,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -36,22 +38,25 @@ final class ImageTextController extends AbstractController
     #[Route('', name: '_pending', methods: ['GET'])]
     public function pending(): Response
     {
-        $images = [];
-
-        foreach ($this->findPending() as $hash => $path) {
-            $images[] = ['hash' => $hash, 'url' => $this->generateUrl('redaktionscheck_images_file', ['hash' => $hash])];
-        }
-
-        return new JsonResponse($images);
+        // The script adds the address of the images itself
+        return new JsonResponse(array_map(strval(...), array_keys($this->findPending())));
     }
 
     #[Route('/{hash}', name: '_file', requirements: ['hash' => '[0-9a-f]{40}'], methods: ['GET'])]
     public function image(string $hash): Response
     {
         // Images may be outside of the public folders
-        $path = $this->uploads->resolve($this->findPending()[$hash] ?? '') ?? throw $this->createNotFoundException();
+        $path = $this->findPending()[$hash] ?? '';
+        $file = $this->uploads->resolve($path) ?? throw $this->createNotFoundException();
 
-        return new BinaryFileResponse($path, headers: ['X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'"], public: false);
+        // Never guess the type from the content, because the file could contain a document with scripts
+        $headers = [
+            'Content-Type' => ImageTextCollector::mimeType($path) ?? throw $this->createNotFoundException(),
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; form-action 'none'; frame-ancestors 'none'; sandbox",
+        ];
+
+        return new BinaryFileResponse($file, headers: $headers, public: false, contentDisposition: ResponseHeaderBag::DISPOSITION_ATTACHMENT);
     }
 
     #[Route('', name: '_save', methods: ['POST'])]

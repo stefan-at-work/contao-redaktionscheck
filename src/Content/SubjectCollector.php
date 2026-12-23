@@ -8,6 +8,8 @@ use Contao\CoreBundle\DataContainer\VirtualFieldsHandler;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Util\LocaleUtil;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DatabaseException;
+use Psr\Log\LoggerInterface;
 use StefanAtWork\RedaktionscheckBundle\Element\ElementReaders;
 use StefanAtWork\RedaktionscheckBundle\Pdf\PdfInspector;
 
@@ -41,6 +43,7 @@ class SubjectCollector
         private readonly ElementReaders $elementReaders,
         private readonly PdfInspector $pdfs,
         private readonly VirtualFieldsHandler|null $virtualFields = null,
+        private readonly LoggerInterface|null $logger = null,
     ) {
     }
 
@@ -104,7 +107,7 @@ class SubjectCollector
                 );
             }
 
-            if ($subject->items) {
+            if ($subject->items || $subject->skipped) {
                 yield $subject;
             }
         }
@@ -137,7 +140,7 @@ class SubjectCollector
             $locales = $this->locales($this->pages[(int) $parent['jumpTo']] ?? null);
 
             $subject = new Subject($area, $id, (int) $row['pid'], $title, Text::plain($parent['title']), $published);
-            $subject->items[] = $this->itemFactory->fromRecord($table, $row, $title, $row[$htmlField], $locales, $published);
+            $this->addItem($subject, $table, $id, fn (): Item => $this->itemFactory->fromRecord($table, $row, $title, $row[$htmlField], $locales, $published));
 
             // News and events that redirect to another page do not show their own content
             if ('default' === ($row['source'] ?? 'default')) {
@@ -175,10 +178,10 @@ class SubjectCollector
                     array_pop($legends);
                 }
 
-                $subject->items[] = $this->itemFactory->fromFormField($row, end($legends) ?: '');
+                $this->addItem($subject, 'tl_form_field', (int) $row['id'], fn (): Item => $this->itemFactory->fromFormField($row, end($legends) ?: ''));
             }
 
-            $subject->items[] = $this->itemFactory->fromForm($form, $title);
+            $this->addItem($subject, 'tl_form', $id, fn (): Item => $this->itemFactory->fromForm($form, $title));
 
             yield $subject;
         }
@@ -192,9 +195,26 @@ class SubjectCollector
     {
         foreach ($this->elements[$ptable][$pid] ?? [] as $row) {
             $visible = $published && !$row['invisible'] && $this->isInTime($row);
-            $subject->items[] = $this->itemFactory->fromContentElement($row, $parent, $locales, $visible, $sequence);
+            $this->addItem($subject, 'tl_content', (int) $row['id'], fn (): Item => $this->itemFactory->fromContentElement($row, $parent, $locales, $visible, $sequence));
 
             $this->addElements($subject, 'tl_content', (int) $row['id'], $locales, $visible, $sequence, $row);
+        }
+    }
+
+    /**
+     * A single record with unexpected contents must not stop the scan.
+     *
+     * @param \Closure(): Item $create
+     */
+    private function addItem(Subject $subject, string $table, int $id, \Closure $create): void
+    {
+        try {
+            $subject->items[] = $create();
+        } catch (DatabaseException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            ++$subject->skipped;
+            $this->logger?->error(\sprintf('Redaktionscheck: The record %s.id=%d cannot be checked: %s', $table, $id, Text::excerpt($exception->getMessage(), 200)), ['exception' => $exception]);
         }
     }
 

@@ -14,7 +14,14 @@ use StefanAtWork\RedaktionscheckBundle\Content\UploadDirectory;
 class ImageTextCollector
 {
     /** Vector graphics are usually icons and logos, and browsers cannot show HEIC */
-    public const EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'];
+    private const MIME_TYPES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'avif' => 'image/avif',
+    ];
 
     /** @var array<string, string|null>|null */
     private array|null $texts = null;
@@ -30,6 +37,14 @@ class ImageTextCollector
         private readonly FileRepository $files,
         private readonly UploadDirectory $uploads,
     ) {
+    }
+
+    /**
+     * @return string|null Null if the file is not an image that can be searched
+     */
+    public static function mimeType(string $path): string|null
+    {
+        return self::MIME_TYPES[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? null;
     }
 
     public function addTexts(Subject $subject): void
@@ -68,7 +83,7 @@ class ImageTextCollector
 
     private function hash(string $path): string|null
     {
-        if (!\in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::EXTENSIONS, true)) {
+        if (null === self::mimeType($path)) {
             return null;
         }
 

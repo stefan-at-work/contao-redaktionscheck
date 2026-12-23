@@ -12,19 +12,33 @@
     const MIN_CONFIDENCE = 80;
     const BATCH_SIZE = 10;
 
-    const loadLibrary = (url) => window.Tesseract ? Promise.resolve() : new Promise((resolve, reject) => {
+    // Addresses are never taken from the attributes of an element, because other pages of the
+    // back end can show HTML that somebody else has written
+    const SCRIPT = document.currentScript.src;
+
+    /**
+     * Returns the section and the address of its route, but only in the dashboard.
+     */
+    const findSection = (id) => {
+        const section = document.querySelector(`.redaktionscheck > #${id}`);
+        const dashboard = location.pathname.replace(/\/$/, '');
+
+        return section && dashboard.endsWith('/redaktionscheck') ? { section, dashboard } : null;
+    };
+
+    const loadLibrary = () => window.Tesseract ? Promise.resolve() : new Promise((resolve, reject) => {
         const script = document.createElement('script');
 
-        script.src = url;
+        script.src = new URL('ocr/tesseract.min.js', SCRIPT).href;
         script.addEventListener('load', resolve);
         script.addEventListener('error', () => reject(new Error('The text recognition cannot be loaded.')));
         document.head.append(script);
     });
 
-    const createWorker = async (url) => {
-        await loadLibrary(url);
+    const createWorker = async () => {
+        await loadLibrary();
 
-        const path = new URL('.', new URL(url, location.href)).href;
+        const path = new URL('ocr/', SCRIPT).href;
 
         // Without these paths the library would load its files from a public server
         const worker = await window.Tesseract.createWorker('deu', window.Tesseract.OEM.LSTM_ONLY, {
@@ -123,11 +137,12 @@
         return words.join(' ');
     };
 
-    const search = async (section) => {
+    const search = async ({ section, dashboard }) => {
         const status = section.querySelector('[data-rc-status]');
         const start = section.querySelector('[data-rc-start]');
         const cancel = section.querySelector('[data-rc-cancel]');
-        const { url, ocr, token, textProgress, textSaving, textError } = section.dataset;
+        const url = `${dashboard}/images`;
+        const { token, textProgress, textSaving, textError } = section.dataset;
 
         let texts = new Map();
         let cancelled = false;
@@ -165,24 +180,24 @@
                 throw new Error(response.statusText);
             }
 
-            const images = await response.json();
+            const images = (await response.json()).filter((hash) => /^[0-9a-f]{40}$/.test(hash));
             const progress = (done) => { status.textContent = textProgress.replace('%done%', done).replace('%total%', images.length); };
 
             progress(0);
-            worker = await createWorker(ocr);
+            worker = await createWorker();
 
-            for (const [index, image] of images.entries()) {
+            for (const [index, hash] of images.entries()) {
                 // The section is gone if somebody opens another page of the back end
                 if (cancelled || !section.isConnected) {
                     break;
                 }
 
                 try {
-                    texts.set(image.hash, await readText(worker, image.url));
+                    texts.set(hash, await readText(worker, `${url}/${hash}`));
                 } catch (error) {
                     // Do not try a broken image again and again
-                    console.warn(`Redaktionscheck: ${image.url}`, error);
-                    texts.set(image.hash, '');
+                    console.warn(`Redaktionscheck: ${url}/${hash}`, error);
+                    texts.set(hash, '');
                 }
 
                 progress(index + 1);
@@ -210,18 +225,19 @@
     };
 
     const autostart = () => {
-        const section = document.querySelector('[data-rc-images][data-autostart]');
+        const found = findSection('rc-images');
 
-        if (section) {
-            search(section);
+        if (found?.section.hasAttribute('data-autostart')) {
+            search(found);
         }
     };
 
     document.addEventListener('click', (event) => {
         const button = event.target.closest?.('[data-rc-start]');
+        const found = button && findSection('rc-images');
 
-        if (button) {
-            search(button.closest('[data-rc-images]'));
+        if (found?.section.contains(button)) {
+            search(found);
         }
     });
 

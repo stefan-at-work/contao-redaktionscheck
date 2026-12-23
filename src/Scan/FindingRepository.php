@@ -19,10 +19,18 @@ class FindingRepository
 
     /**
      * @param list<array<string, int|string>> $rows
+     * @param array<string, string>           $renamed New fingerprints by those of version 1.1.1 and older, so that
+     *                                                 the confirmations stay valid
      */
-    public function replaceAll(array $rows, ScanResult $result): void
+    public function replaceAll(array $rows, ScanResult $result, array $renamed = []): void
     {
-        $this->connection->transactional(static function (Connection $connection) use ($rows, $result): void {
+        $this->connection->transactional(static function (Connection $connection) use ($rows, $result, $renamed): void {
+            $confirmed = $renamed ? $connection->fetchFirstColumn('SELECT fingerprint FROM tl_redaktionscheck_confirmation') : [];
+
+            foreach (array_intersect_key($renamed, array_flip($confirmed)) as $old => $new) {
+                $connection->update('tl_redaktionscheck_confirmation', ['fingerprint' => $new], ['fingerprint' => $old]);
+            }
+
             $connection->executeStatement('DELETE FROM tl_redaktionscheck_finding');
 
             foreach ($rows as $row) {

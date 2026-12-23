@@ -48,9 +48,9 @@ final class AmbiguousLinkTextCheck implements CheckInterface
                 $target = rtrim(preg_replace('/\|[a-z]+(?=}})/', '', $link->href) ?? $link->href, '/');
 
                 if (!isset($targets[$name])) {
-                    $targets[$name] = [$target];
-                } elseif (!\in_array($target, $targets[$name], true)) {
-                    $targets[$name][] = $target;
+                    $targets[$name] = [$target => true];
+                } elseif (!isset($targets[$name][$target])) {
+                    $targets[$name][$target] = true;
 
                     yield new Violation($item, $link->name.' → '.$link->href);
                 }

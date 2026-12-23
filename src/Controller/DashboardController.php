@@ -110,6 +110,10 @@ final class DashboardController extends AbstractDashboardController
 
         $this->addFlash('redaktionscheck', $this->translator->trans('message.scanned', ['%items%' => $result->items], 'redaktionscheck'));
 
+        if ($result->skipped) {
+            $this->addFlash('redaktionscheck_error', $this->translator->trans('message.skipped', ['%count%' => $result->skipped], 'redaktionscheck'));
+        }
+
         // Continue with the new images right away
         $this->addFlash('redaktionscheck_images', true);
 

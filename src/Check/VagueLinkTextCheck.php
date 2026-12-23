@@ -69,6 +69,10 @@ final class VagueLinkTextCheck implements CheckInterface
     private static function normalize(string $text): string
     {
         // Ignore case, arrows and punctuation around the text
-        return mb_strtolower(preg_replace('/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/u', '', $text) ?? $text);
+        return match (preg_match('/[\p{L}\p{N}](?:.*[\p{L}\p{N}])?/su', $text, $match)) {
+            1 => mb_strtolower($match[0]),
+            0 => '',
+            default => mb_strtolower($text),
+        };
     }
 }

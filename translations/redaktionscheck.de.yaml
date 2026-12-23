@@ -55,6 +55,7 @@ check.missing_pdf_language.help: 'Die Sprache in der Ausgangsdatei festlegen, da
 check.unreadable_pdf.title: 'PDF nicht prüfbar'
 check.unreadable_pdf.help: 'Die Datei ist beschädigt, verschlüsselt oder ungewöhnlich aufgebaut. Bitte von Hand prüfen, zum Beispiel mit dem kostenlosen PAC (PDF Accessibility Checker).'
 message.scanned: 'Die Prüfung ist abgeschlossen. %items% Inhalte wurden geprüft.'
+message.skipped: 'Fehlgeschlagene Prüfungen: %count%. Welche Inhalte betroffen sind, steht im System-Log.'
 message.confirmed: 'Der Fund ist bestätigt und wird nicht mehr als offen gezählt.'
 message.reopened: 'Der Fund ist wieder offen.'
 check.image_of_text.title: 'Bild mit Text'

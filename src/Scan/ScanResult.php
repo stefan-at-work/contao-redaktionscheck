@@ -10,6 +10,7 @@ final readonly class ScanResult
         public int $subjects,
         public int $items,
         public int $findings,
+        public int $skipped = 0,
     ) {
     }
 }

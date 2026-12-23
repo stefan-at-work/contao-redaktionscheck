@@ -13,6 +13,9 @@ final class Subject
     /** @var list<Item> */
     public array $items = [];
 
+    /** The number of records that could not be read */
+    public int $skipped = 0;
+
     /**
      * @param int    $parentId The record that decides about the permissions: the page
      *                         itself, the news archive, the calendar, the category or the

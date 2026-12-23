@@ -21,6 +21,15 @@ services:
         arguments:
             $uploadPath: '%contao.upload_path%'
 
+    StefanAtWork\RedaktionscheckBundle\Content\SubjectCollector:
+        arguments:
+            $logger: '@?monolog.logger.contao.error'
+
+    StefanAtWork\RedaktionscheckBundle\Scan\Scanner:
+        arguments:
+            $secret: '%kernel.secret%'
+            $logger: '@?monolog.logger.contao.error'
+
     StefanAtWork\RedaktionscheckBundle\Check\VagueLinkTextCheck:
         arguments:
             $additionalTexts: '%redaktionscheck.vague_link_texts%'

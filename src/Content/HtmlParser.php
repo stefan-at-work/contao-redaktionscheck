@@ -73,12 +73,23 @@ final class HtmlParser
 
     private function collectImages(\DOMXPath $xpath, ParsedHtml $result): void
     {
+        $previousLink = null;
+        $linkIsNamed = false;
+
         foreach ($xpath->query('//img') as $node) {
             \assert($node instanceof \DOMElement);
 
             $alt = Text::squish($node->getAttribute('alt')) ?: Text::squish($node->getAttribute('aria-label'));
             $link = $xpath->query('ancestor::a[@href][1]', $node)->item(0);
-            $linkIsNamed = $link instanceof \DOMElement && '' !== $this->linkName($link);
+
+            // A link can contain many images
+            if (!$link instanceof \DOMElement) {
+                $linkIsNamed = false;
+            } elseif (!$previousLink?->isSameNode($link)) {
+                $linkIsNamed = '' !== $this->linkName($link);
+            }
+
+            $previousLink = $link;
 
             $result->images[] = new Image(
                 trim($node->getAttribute('src')),
@@ -116,7 +127,13 @@ final class HtmlParser
 
     private function collectFakeHeadings(\DOMXPath $xpath, ParsedHtml $result): void
     {
-        foreach ($xpath->query('//p[strong or b][following-sibling::*][not(ancestor::td) and not(ancestor::li)]') as $paragraph) {
+        foreach ($xpath->query('//p[strong or b][not(ancestor::td) and not(ancestor::li)]') as $paragraph) {
+            \assert($paragraph instanceof \DOMElement);
+
+            if (!$paragraph->nextElementSibling) {
+                continue;
+            }
+
             $text = Text::squish($paragraph->textContent);
             $bold = '';
 
@@ -143,8 +160,10 @@ final class HtmlParser
         $previous = null;
 
         foreach ($xpath->query('//p') as $paragraph) {
+            \assert($paragraph instanceof \DOMElement);
+
             // Only consecutive paragraphs can form a list
-            if ($previous && $xpath->query('preceding-sibling::*[1]', $paragraph)->item(0) !== $previous) {
+            if ($previous && !$paragraph->previousElementSibling?->isSameNode($previous)) {
                 $this->flushList($run, $result);
             }
 

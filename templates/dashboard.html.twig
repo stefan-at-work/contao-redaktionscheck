@@ -20,6 +20,9 @@
             {% for message in app.flashes('redaktionscheck') %}
                 <p class="tl_confirm" role="status">{{ message }}</p>
             {% endfor %}
+            {% for message in app.flashes('redaktionscheck_error') %}
+                <p class="tl_error" role="status">{{ message }}</p>
+            {% endfor %}
 
             <div class="rc-intro">
                 <div>
