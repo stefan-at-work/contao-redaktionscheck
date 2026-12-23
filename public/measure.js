@@ -23,7 +23,7 @@
     // Themes often use other sizes and colours on small screens
     const WIDTHS = { desktop: 1280, mobile: 390 };
     const HEIGHT = 900;
-    const PARALLEL = 2;
+    const PARALLEL = 4;
     const LOAD_TIMEOUT = 20000;
     const MEASURE_TIMEOUT = 60000;
     const MAX_FINDINGS = 1000;
@@ -237,8 +237,8 @@
         frame.contentWindow.postMessage({ redaktionscheck: true, minimum }, '*', [port2]);
     });
 
-    const measurePage = async ({ url }, options) => {
-        const frame = await loadFrame(await loadPage(url, options.dashboard, options.embedder), options.container);
+    const measurePage = async (html, options) => {
+        const frame = await loadFrame(html, options.container);
 
         try {
             const result = { unclear: 0, findings: [] };
@@ -251,6 +251,7 @@
                 // The same texts are unclear on both devices
                 result.unclear = Math.max(result.unclear, unclear);
                 result.findings.push(...findings.map((finding) => ({ ...finding, device })));
+                options.onDevice();
             }
 
             return result;
@@ -259,10 +260,57 @@
         }
     };
 
+    /**
+     * Shows how much of the work is done.
+     */
+    const createProgress = (section) => {
+        const element = section.querySelector('[data-rc-progress]');
+        const bar = element.querySelector('[role="progressbar"]');
+
+        const set = (share) => {
+            // Only the finished work is 100 percent
+            const percent = Math.floor(Math.min(1, Math.max(0, share)) * 100);
+
+            bar.setAttribute('aria-valuenow', percent);
+            bar.firstElementChild.style.width = `${percent}%`;
+            bar.nextElementSibling.textContent = `${percent} %`;
+        };
+
+        return {
+            set,
+            start: () => { set(0); element.hidden = false; },
+            stop: () => { element.hidden = true; },
+        };
+    };
+
+    /**
+     * Runs a limited number of tasks at the same time and starts the others later.
+     */
+    const createLimiter = (limit) => {
+        const waiting = [];
+        let active = 0;
+
+        const next = () => {
+            while (active < limit && waiting.length) {
+                ++active;
+                waiting.shift()().finally(() => {
+                    --active;
+                    next();
+                });
+            }
+        };
+
+        return (task) => new Promise((resolve, reject) => {
+            waiting.push(() => task().then(resolve, reject));
+            next();
+        });
+    };
+
     const measure = async ({ section, dashboard }) => {
         const status = section.querySelector('[data-rc-status]');
         const start = section.querySelector('[data-rc-measure]');
         const cancel = section.querySelector('[data-rc-cancel]');
+        const bar = createProgress(section);
         const container = document.createElement('div');
         const url = `${dashboard}/measurement`;
         const { token, minimum, textProgress, textSaving, textError, textNone } = section.dataset;
@@ -283,6 +331,7 @@
         section.append(container);
         start.disabled = true;
         cancel.hidden = false;
+        bar.start();
         cancel.addEventListener('click', stop);
 
         try {
@@ -294,21 +343,61 @@
 
             const { total, pages } = await response.json();
             const embedder = await needsEmbedder(response) ? createEmbedder(dashboard) : null;
-            const queue = [...pages];
-            const progress = () => { status.textContent = textProgress.replace('%done%', done).replace('%total%', pages.length); };
+            const limit = createLimiter(PARALLEL);
+            const loading = [];
+            const devices = Object.keys(WIDTHS).length;
+            let next = 0;
+            let steps = 0;
+
+            const progress = () => {
+                status.textContent = textProgress.replace('%done%', done).replace('%total%', pages.length);
+                bar.set(steps / (pages.length * devices));
+            };
+
+            // The next pages are already loaded while the others are measured
+            const load = (index) => loading[index] ??= limit(async () => {
+                if (cancelled || !section.isConnected) {
+                    return '';
+                }
+
+                if (!isPublic(pages[index].url, dashboard)) {
+                    throw new Error('The page has another address.');
+                }
+
+                return loadPage(pages[index].url, dashboard, embedder);
+            });
 
             const work = async () => {
                 // The section is gone if somebody opens another page of the back end
-                while (queue.length && !cancelled && section.isConnected) {
-                    const page = queue.shift();
+                while (next < pages.length && !cancelled && section.isConnected) {
+                    const index = next++;
+                    const page = pages[index];
                     const target = new URL(page.url, location.href);
 
+                    for (let i = index; i < Math.min(index + PARALLEL, pages.length); ++i) {
+                        // Errors are handled when it is the turn of the page
+                        load(i).catch(() => {});
+                    }
+
                     try {
-                        if (!isPublic(target, dashboard)) {
-                            throw new Error('The page has another address.');
+                        const html = await load(index);
+
+                        // The page is not needed any more, and there can be many of them
+                        loading[index] = Promise.resolve('');
+
+                        if (cancelled || !section.isConnected) {
+                            break;
                         }
 
-                        const result = await measurePage(page, { container, dashboard, embedder, minimum: parseInt(minimum, 10) });
+                        const result = await measurePage(html, {
+                            container,
+                            minimum: parseInt(minimum, 10),
+                            onDevice: () => {
+                                ++steps;
+                                progress();
+                            },
+                        });
+
                         ++measured;
                         unclear += result.unclear;
 
@@ -326,7 +415,8 @@
                         failed.push(page.title);
                     }
 
-                    ++done;
+                    // Pages that cannot be measured are done as well
+                    steps = Math.max(steps, ++done * devices);
                     progress();
                 }
             };
@@ -376,6 +466,7 @@
             status.textContent = textError;
         } finally {
             container.remove();
+            bar.stop();
             cancel.removeEventListener('click', stop);
             cancel.hidden = true;
             start.disabled = false;

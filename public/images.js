@@ -37,6 +37,29 @@
         return section && dashboard.endsWith('/redaktionscheck') ? { section, dashboard } : null;
     };
 
+    /**
+     * Shows how much of the work is done.
+     */
+    const createProgress = (section) => {
+        const element = section.querySelector('[data-rc-progress]');
+        const bar = element.querySelector('[role="progressbar"]');
+
+        const set = (share) => {
+            // Only the finished work is 100 percent
+            const percent = Math.floor(Math.min(1, Math.max(0, share)) * 100);
+
+            bar.setAttribute('aria-valuenow', percent);
+            bar.firstElementChild.style.width = `${percent}%`;
+            bar.nextElementSibling.textContent = `${percent} %`;
+        };
+
+        return {
+            set,
+            start: () => { set(0); element.hidden = false; },
+            stop: () => { element.hidden = true; },
+        };
+    };
+
     const loadLibrary = () => window.Tesseract ? Promise.resolve() : new Promise((resolve, reject) => {
         const script = document.createElement('script');
 
@@ -152,6 +175,7 @@
         const status = section.querySelector('[data-rc-status]');
         const start = section.querySelector('[data-rc-start]');
         const cancel = section.querySelector('[data-rc-cancel]');
+        const bar = createProgress(section);
         const url = `${dashboard}/images`;
         const { token, textProgress, textSaving, textError } = section.dataset;
 
@@ -182,6 +206,7 @@
         section.removeAttribute('data-autostart');
         start.disabled = true;
         cancel.hidden = false;
+        bar.start();
         cancel.addEventListener('click', stop);
 
         try {
@@ -192,7 +217,11 @@
             }
 
             const images = (await response.json()).filter((hash) => /^[0-9a-f]{40}$/.test(hash));
-            const progress = (done) => { status.textContent = textProgress.replace('%done%', done).replace('%total%', images.length); };
+
+            const progress = (done) => {
+                status.textContent = textProgress.replace('%done%', done).replace('%total%', images.length);
+                bar.set(done / images.length);
+            };
 
             progress(0);
             worker = await createWorker();
@@ -229,6 +258,7 @@
             status.textContent = textError;
         } finally {
             worker?.terminate();
+            bar.stop();
             cancel.removeEventListener('click', stop);
             cancel.hidden = true;
             start.disabled = false;

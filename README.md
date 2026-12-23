@@ -121,6 +121,7 @@ Gemeldet werden Bilder ab etwa drei erkannten Wörtern, damit nicht jedes Logo i
 ![Messung der fertigen Seiten: Kontrastwerte mit Farben, zu kleine Schrift und die betroffenen Seiten](docs/images/gestaltung.png)
 
 - Gemessen werden höchstens `max_measured_pages` Seiten aus allen Layouts und je ein Beitrag aus jedem Nachrichtenarchiv, Kalender und jeder FAQ-Kategorie. Geschützte Seiten sind nicht dabei, und die Seiten werden so geladen, wie sie ein Besucher ohne Anmeldung sieht.
+- Bis zu vier Seiten werden gleichzeitig geladen, ein Balken zeigt den Fortschritt. Das Fenster muss dabei geöffnet bleiben.
 - Backend und Website müssen unter derselben Domain laufen.
 - Die Seiten sind beim Messen vom Backend getrennt, ihre Skripte haben dort keinen Zugriff. Inhalte, die ein Skript erst mit Cookies, gespeicherten Daten oder eigenen Anfragen an den Server anzeigt, fehlen deshalb in der Messung.
 - Schickt der Server den Header `Cross-Origin-Embedder-Policy: require-corp`, fehlen beim Messen die Bilder der Seiten. Kontraste und Schriftgrößen werden trotzdem gemessen.
