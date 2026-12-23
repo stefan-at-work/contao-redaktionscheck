@@ -4,11 +4,21 @@
  * same address as the back end.
  */
 (() => {
+    // Addresses are never taken from the attributes of an element, because other pages of the
+    // back end can show HTML that somebody else has written
+    const SCRIPT = document.currentScript.src;
+
     if (window.redaktionscheckMeasure) {
+        // The back end replaces pages without loading them again, so after an update the
+        // script of the previous version would stay
+        if (window.redaktionscheckMeasure !== SCRIPT) {
+            location.reload();
+        }
+
         return;
     }
 
-    window.redaktionscheckMeasure = true;
+    window.redaktionscheckMeasure = SCRIPT;
 
     // Themes often use other sizes and colours on small screens
     const WIDTHS = { desktop: 1280, mobile: 390 };
@@ -18,9 +28,12 @@
     const MEASURE_TIMEOUT = 60000;
     const MAX_FINDINGS = 1000;
 
-    // Addresses are never taken from the attributes of an element, because other pages of the
-    // back end can show HTML that somebody else has written
-    const SCRIPT = document.currentScript.src;
+    /**
+     * Returns the address of another file of this version, so that the browser does not use an old one.
+     */
+    const asset = (path) => new URL(path + new URL(SCRIPT).search, SCRIPT).href;
+
+    const SCRIPTS = [asset('axe/axe.min.js'), asset('measure-page.js')];
 
     /**
      * Returns the section and the address of its route, but only in the dashboard.
@@ -36,8 +49,8 @@
      * Loads the page like a visitor who is not logged in. The cookies are only sent if the
      * whole website has a password, because the browser adds it in the same way.
      */
-    const fetchPage = async (url) => {
-        const options = { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(LOAD_TIMEOUT) };
+    const fetchPage = async (url, type = 'text/html') => {
+        const options = { headers: { Accept: type }, signal: AbortSignal.timeout(LOAD_TIMEOUT) };
         const response = await fetch(url, { ...options, credentials: 'omit' });
 
         return 401 === response.status && /^(?:basic|digest)\b/i.test(response.headers.get('WWW-Authenticate') ?? '')
@@ -53,9 +66,101 @@
     };
 
     /**
+     * Some servers do not allow frames without an address of their own to load style sheets and
+     * scripts. The dashboard can load these files, so they become part of the page.
+     */
+    const createEmbedder = (dashboard) => {
+        const files = new Map();
+
+        // The scripts of the page can read the files, so never load anything from the back end
+        const isAllowed = (url) => SCRIPTS.includes(url) || isPublic(url, dashboard);
+
+        const toDataUrl = (text, type) => new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.addEventListener('load', () => resolve(reader.result));
+            reader.addEventListener('error', () => reject(reader.error));
+            reader.readAsDataURL(new Blob([text], { type: `${type};charset=utf-8` }));
+        });
+
+        const prepareCss = async (text, url, depth) => {
+            let css = text.replace(/url\(\s*(["']?)(?!["'#]|data:)([^"')]+)\1\s*\)/gi, (match, quote, path) => {
+                try {
+                    return `url("${new URL(path.trim(), url).href}")`;
+                } catch {
+                    return match;
+                }
+            });
+
+            for (const [match, , path] of css.matchAll(/@import\s+(?:url\()?(["'])([^"']+)\1\)?/gi)) {
+                const file = depth < 5 ? await embed(new URL(path, url).href, true, depth + 1) : null;
+
+                if (file) {
+                    css = css.replace(match, () => `@import url("${file}")`);
+                }
+            }
+
+            return css;
+        };
+
+        const load = async (url, isCss, depth) => {
+            try {
+                const response = await fetchPage(url, '*/*');
+
+                if (!response.ok || !isAllowed(response.url)) {
+                    return null;
+                }
+
+                const text = await response.text();
+
+                return isCss ? await toDataUrl(await prepareCss(text, response.url, depth), 'text/css') : await toDataUrl(text, 'text/javascript');
+            } catch {
+                return null;
+            }
+        };
+
+        /**
+         * Returns null for files of other websites and files that cannot be loaded.
+         */
+        const embed = (url, isCss = false, depth = 0) => {
+            if (!isAllowed(url)) {
+                return Promise.resolve(null);
+            }
+
+            if (!files.has(url)) {
+                files.set(url, load(url, isCss, depth));
+            }
+
+            return files.get(url);
+        };
+
+        const embedAll = (page, base) => Promise.all([...page.querySelectorAll('link[rel~="stylesheet"][href], script[src]')].map(async (element) => {
+            const name = 'link' === element.localName ? 'href' : 'src';
+
+            try {
+                const file = await embed(new URL(element.getAttribute(name), base).href, 'href' === name);
+
+                if (file) {
+                    element.setAttribute(name, file);
+                    element.removeAttribute('integrity');
+                }
+            } catch {
+                // The address is invalid
+            }
+        }));
+
+        return { embed, embedAll };
+    };
+
+    /**
+     * The frames inherit the policy of the dashboard, and the files can have one as well.
+     */
+    const needsEmbedder = async (response) => /require-corp/i.test(response.headers.get('Cross-Origin-Embedder-Policy') ?? '')
+        || /same-/i.test((await fetch(SCRIPT, { method: 'HEAD' }).catch(() => null))?.headers.get('Cross-Origin-Resource-Policy') ?? '');
+
+    /**
      * Prepares the page so that it can be shown in a frame without its own address.
      */
-    const loadPage = async (url, dashboard) => {
+    const loadPage = async (url, dashboard, embedder) => {
         const response = await fetchPage(url);
 
         // Do not measure error pages or other websites
@@ -63,14 +168,20 @@
             throw new Error('The page cannot be loaded.');
         }
 
-        const html = await response.text();
-        const base = new DOMParser().parseFromString(html, 'text/html').querySelector('base[href]')?.getAttribute('href') ?? '';
+        let html = await response.text();
+        const page = new DOMParser().parseFromString(html, 'text/html');
+        const base = new URL(page.querySelector('base[href]')?.getAttribute('href') ?? '', response.url).href;
         const head = document.createElement('head');
 
-        head.append(Object.assign(document.createElement('base'), { href: new URL(base, response.url).href }));
+        head.append(Object.assign(document.createElement('base'), { href: base }));
 
-        for (const script of ['axe/axe.min.js', 'measure-page.js']) {
-            head.append(Object.assign(document.createElement('script'), { src: new URL(script, SCRIPT).href }));
+        for (const script of SCRIPTS) {
+            head.append(Object.assign(document.createElement('script'), { src: await embedder?.embed(script) ?? script }));
+        }
+
+        if (embedder) {
+            await embedder.embedAll(page, base);
+            html = page.documentElement.outerHTML;
         }
 
         // The browser adds these elements to the head of the page
@@ -127,7 +238,7 @@
     });
 
     const measurePage = async ({ url }, options) => {
-        const frame = await loadFrame(await loadPage(url, options.dashboard), options.container);
+        const frame = await loadFrame(await loadPage(url, options.dashboard, options.embedder), options.container);
 
         try {
             const result = { unclear: 0, findings: [] };
@@ -182,6 +293,7 @@
             }
 
             const { total, pages } = await response.json();
+            const embedder = await needsEmbedder(response) ? createEmbedder(dashboard) : null;
             const queue = [...pages];
             const progress = () => { status.textContent = textProgress.replace('%done%', done).replace('%total%', pages.length); };
 
@@ -196,7 +308,7 @@
                             throw new Error('The page has another address.');
                         }
 
-                        const result = await measurePage(page, { container, dashboard, minimum: parseInt(minimum, 10) });
+                        const result = await measurePage(page, { container, dashboard, embedder, minimum: parseInt(minimum, 10) });
                         ++measured;
                         unclear += result.unclear;
 

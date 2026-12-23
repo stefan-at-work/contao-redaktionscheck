@@ -123,6 +123,7 @@ Gemeldet werden Bilder ab etwa drei erkannten Wörtern, damit nicht jedes Logo i
 - Gemessen werden höchstens `max_measured_pages` Seiten aus allen Layouts und je ein Beitrag aus jedem Nachrichtenarchiv, Kalender und jeder FAQ-Kategorie. Geschützte Seiten sind nicht dabei, und die Seiten werden so geladen, wie sie ein Besucher ohne Anmeldung sieht.
 - Backend und Website müssen unter derselben Domain laufen.
 - Die Seiten sind beim Messen vom Backend getrennt, ihre Skripte haben dort keinen Zugriff. Inhalte, die ein Skript erst mit Cookies, gespeicherten Daten oder eigenen Anfragen an den Server anzeigt, fehlen deshalb in der Messung.
+- Schickt der Server den Header `Cross-Origin-Embedder-Policy: require-corp`, fehlen beim Messen die Bilder der Seiten. Kontraste und Schriftgrößen werden trotzdem gemessen.
 - Bei Text auf Bildern oder Verläufen lässt sich der Kontrast nicht sicher berechnen. Solche Stellen werden nur gezählt.
 - Statistik-Skripte der Website können die geöffneten Seiten als Besuche zählen.
 

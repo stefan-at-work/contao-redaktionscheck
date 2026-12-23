@@ -2,19 +2,30 @@
  * Searches the images for text. Everything runs in the browser, no image leaves the website.
  */
 (() => {
+    // Addresses are never taken from the attributes of an element, because other pages of the
+    // back end can show HTML that somebody else has written
+    const SCRIPT = document.currentScript.src;
+
     if (window.redaktionscheckImages) {
+        // The back end replaces pages without loading them again, so after an update the
+        // script of the previous version would stay
+        if (window.redaktionscheckImages !== SCRIPT) {
+            location.reload();
+        }
+
         return;
     }
 
-    window.redaktionscheckImages = true;
+    window.redaktionscheckImages = SCRIPT;
 
     const MAX_SIZE = 1600;
     const MIN_CONFIDENCE = 80;
     const BATCH_SIZE = 10;
 
-    // Addresses are never taken from the attributes of an element, because other pages of the
-    // back end can show HTML that somebody else has written
-    const SCRIPT = document.currentScript.src;
+    /**
+     * Returns the address of another file of this version, so that the browser does not use an old one.
+     */
+    const asset = (path) => new URL(path + new URL(SCRIPT).search, SCRIPT).href;
 
     /**
      * Returns the section and the address of its route, but only in the dashboard.
@@ -29,7 +40,7 @@
     const loadLibrary = () => window.Tesseract ? Promise.resolve() : new Promise((resolve, reject) => {
         const script = document.createElement('script');
 
-        script.src = new URL('ocr/tesseract.min.js', SCRIPT).href;
+        script.src = asset('ocr/tesseract.min.js');
         script.addEventListener('load', resolve);
         script.addEventListener('error', () => reject(new Error('The text recognition cannot be loaded.')));
         document.head.append(script);

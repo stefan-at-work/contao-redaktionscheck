@@ -3,9 +3,10 @@
 
 {% block head %}
     {{ parent() }}
-    <link rel="stylesheet" href="{{ asset('bundles/redaktionscheck/redaktionscheck.css') }}">
-    <script src="{{ asset('bundles/redaktionscheck/measure.js') }}" defer></script>
-    <script src="{{ asset('bundles/redaktionscheck/images.js') }}" defer></script>
+    {# Not every version of Contao changes the address after an update, and some servers allow to keep files for a year #}
+    <link rel="stylesheet" href="{{ asset('bundles/redaktionscheck/redaktionscheck.css')|split('?')|first }}?v={{ assets_version }}">
+    <script src="{{ asset('bundles/redaktionscheck/measure.js')|split('?')|first }}?v={{ assets_version }}" defer></script>
+    <script src="{{ asset('bundles/redaktionscheck/images.js')|split('?')|first }}?v={{ assets_version }}" defer></script>
 {% endblock %}
 
 {% block main %}

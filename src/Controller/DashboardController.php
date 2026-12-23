@@ -30,6 +30,7 @@ final class DashboardController extends AbstractDashboardController
 {
     public const ROUTE = 'redaktionscheck_dashboard';
 
+    private const ASSETS = ['redaktionscheck.css', 'measure.js', 'measure-page.js', 'images.js'];
     private const FINDINGS_PER_PAGE = 100;
     private const SESSION_KEY = 'redaktionscheck_query';
 
@@ -81,6 +82,7 @@ final class DashboardController extends AbstractDashboardController
             'title' => 'Redaktionscheck',
             'headline' => 'Redaktionscheck',
             'date_format' => $this->getContaoAdapter(Config::class)->get('datimFormat'),
+            'assets_version' => $this->getAssetsVersion(),
             'last_run' => $lastRun,
             'summary' => $this->summarize($all),
             'checks' => $this->checks->all(),
@@ -99,6 +101,16 @@ final class DashboardController extends AbstractDashboardController
             // The first and the last page and those around the current one
             'pages' => array_filter(range(1, $pages), static fn (int $number): bool => \in_array($number, [1, $pages], true) || abs($number - $page) <= 2),
         ]);
+    }
+
+    /**
+     * Changes with the contents of the files, no matter how the extension has been installed.
+     */
+    private function getAssetsVersion(): string
+    {
+        $directory = \dirname(__DIR__, 2).'/public/';
+
+        return substr(sha1(implode('', array_map(static fn (string $file): string => (string) sha1_file($directory.$file), self::ASSETS))), 0, 8);
     }
 
     #[Route('/scan', name: 'redaktionscheck_scan', methods: ['POST'])]
